@@ -10,7 +10,8 @@ This is the code for a DeepSeek-V4-style mixture-of-experts language model, buil
 - **Series:** https://poaboagye.github.io/blog/00-start-here/
 - **Guide (run each stage yourself):** https://poaboagye.github.io/guide/
 - **Reference (results, configs, metrics, statistics):** https://poaboagye.github.io/reference/
-- **Model weights:** not released yet.
+- **Model weights (the control run):** https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b
+  (Qwen2.5-Math-1.5B after 100 GSPO updates with this code). The MoE checkpoints are not released.
 
 ## What's here
 
