@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+
+# Made by code/scripts/day1_setup.sh and the runs. The run guard (code/scripts/run_guard.sh) and every run's
+# git_dirty field read `git status -- code`, so the pinned third-party clones must stay out of it.
+.venv/
+code/third_party/
+data/
+logs/
