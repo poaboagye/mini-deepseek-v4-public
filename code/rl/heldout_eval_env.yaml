@@ -1,0 +1,18 @@
+# Megatron RL environment config for the evaluations with pass@1-8: after SFT and after GSPO (decision E), run in
+# Megatron's inference-only mode (--skip-train --perform-rl-step). rl/megatron_agent.py.
+# Megatron's WeightedMultiTask needs one agent with positive weight, so the curriculum agent is listed (it is not
+# trained in this mode; its dev split is evaluated, greedy). The six held-out test sets: greedy pass@1 plus 8 samples at
+# temperature 1 for pass@1-8 (decision 7), --rl-prompts-per-eval prompts each in a fixed hash order (200 = the subset;
+# a number at least the set's size = the full set). MATH leaves out the 19 problems of decision 11a.
+# Per-problem results go to EVAL_RESULTS (JSONL). CURRICULUM_DIR comes from the environment.
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: easy, dev_fraction: 0.02, rollouts_per_step: 512, steps_per_adjust: 50, seed: 1234,
+               format_bonus: 0.1, max_tokens: 1024, cache_tokens: 256, eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: gsm8k_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: math_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: mawps_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: multiarith_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: asdiv_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: svamp_test.jsonl, eval_samples: 8}, weight: 0.0, evaluation_only: true}

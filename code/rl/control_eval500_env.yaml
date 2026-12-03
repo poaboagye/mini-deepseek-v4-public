@@ -1,0 +1,16 @@
+# MATH-500 only: control_eval_env.yaml without PocketRL's five other test sets, for the readings the decision rule
+# uses (the base model at update 0; checkpoints after), at a sixth of the six sets' cost. eval.sh with
+# EVAL_PROMPTS=500.
+# The control run's held-out evaluations in Megatron's inference-only mode (eval.sh): the base model (update 0) and any
+# checkpoint after. PocketRL's six test sets of Table 3, greedy + 8 samples at temperature 1 (avg@8), graded as
+# control_env.yaml's MATH-500 agent grades (no zeroing; an answer read up to its 3,000th token). EVAL_PROMPTS=500
+# covers MATH-500 and every smaller set; 675 also covers all of OlympiadBench. The decision rule reads MATH-500.
+# Megatron's WeightedMultiTask needs one agent with positive weight: the curriculum agent, not trained in this mode.
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: medium, dev_fraction: 0.02, rollouts_per_step: 128, steps_per_adjust: 1000000, seed: 1234,
+               prompt_mode: qwen-math, reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: true,
+               eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: math500.jsonl, eval_samples: 8, name: math500, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}

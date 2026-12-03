@@ -1,0 +1,23 @@
+# The control run (Ideas Backlog row 33; decided 2026-11-30): our GSPO pipeline on Qwen2.5-Math-1.5B with
+# PocketRL's data, prompt and reward (Chung and Du 2026, github.com/dualverse-ai/pocketrl at commit 82ffdcc5), so its
+# gain can be read against PocketRL's Dense arm. Megatron RL environment config for gspo.sh, run with
+# MODEL_FAMILY=qwen2p5_math_1p5b PROMPTS_PER_STEP=16 GROUP_SIZE=8 UPDATES_PER_STEP=1 RL_PROMPTS_PER_EVAL=500
+# RL_ENV_CONFIG=code/rl/control_env.yaml, and CURRICULUM_DIR = the folder code/scripts/prepare_control_data.py made.
+#
+# Training: the curriculum agent on its one tier (medium.jsonl: PocketRL's 8,552 problems), held there
+# (steps_per_adjust 1000000), with PocketRL's qwen-math prompt and boxed reward. An answer that does not end within
+# 3,000 tokens scores 0 (zero_on_truncation, PocketRL's training setting). 2% of the problems are the dev split, as
+# in every run of ours, evaluated greedy in the run.
+# Evaluation every 50 updates (gspo.sh): MATH-500 in full, greedy + 8 samples at temperature 1 (avg@8, PocketRL's
+# metric), graded as PocketRL's evaluation grades: no zeroing, and an answer is read up to its 3,000th token.
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: medium, dev_fraction: 0.02, rollouts_per_step: 128, steps_per_adjust: 1000000, seed: 1234,
+               prompt_mode: qwen-math, reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: true,
+               eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- agent_type: HeldOutTestAgent
+  agent_args: {test_file: math500.jsonl, eval_samples: 8, name: math500, prompt_mode: qwen-math, reward_mode: boxed,
+               max_new_tokens: 3000, zero_on_truncation: false}
+  weight: 0.0
+  evaluation_only: true

@@ -1,0 +1,22 @@
+# Megatron RL environment config (train_rl.py --langrl-env-config) for GSPO training, and for the greedy-only
+# evaluations (before SFT; every 50 GSPO steps in the run). rl/megatron_agent.py.
+# CURRICULUM_DIR (data/curriculum) and CURRICULUM_STATE (the controller's state file) come from the environment.
+# rollouts_per_step must equal --grpo-prompts-per-step x --grpo-group-size in gspo.sh: one controller record per step.
+# Evaluation (every --eval-interval): the curriculum agent's dev split (the solve rate of spec section 7) and the six
+# held-out test sets, greedy only (decision E: 3 min in the run), --rl-prompts-per-eval prompts each (200 = the plan's
+# subset). No test set drives a decision (decision 5).
+- agent_type: CurriculumMathAgent
+  # rollouts_per_step: the default; gspo.sh sets RL_ROLLOUTS_PER_STEP = prompts per step x group size, which wins.
+  agent_args: {start_tier: easy, dev_fraction: 0.02, rollouts_per_step: 512, steps_per_adjust: 50, seed: 1234,
+               format_bonus: 0.1, max_tokens: 1024, cache_tokens: 256, eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: gsm8k_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: math_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: mawps_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: multiarith_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: asdiv_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: svamp_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}
+# pass@1-8 in the run, where decision E's 3-minute budget allows (metrics reference, "Every-50-Step Metrics"): the
+# first 50 GSM8K problems by hash, 8 samples at temperature 1 plus the greedy answer (450 generations).
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: gsm8k_test.jsonl, eval_samples: 8, max_prompts: 50, name: gsm8k_pass8}, weight: 0.0, evaluation_only: true}

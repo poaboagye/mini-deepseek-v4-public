@@ -1,0 +1,12 @@
+# The filter pass of B5c (decided 2026-11-26): the kept SFT model answers every medium-tier training problem 16 times
+# at temperature 1 (plus once greedy), through eval.sh (EVAL_CONFIG=code/rl/medium_filter_env.yaml EVAL_PROMPTS=5000).
+# code/scripts/build_learnable_tier.py then keeps the problems it solved in some but not all of the 16
+# (0 < correct < 16) as the "learnable" medium tier for GSPO-B. The first agent is curriculum_env_medium.yaml's, so the
+# run's one rollout step is the main run's; the second reads the training tier file itself (HeldOutTestAgent takes
+# any file in CURRICULUM_DIR, sorted by question hash).
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: medium, dev_fraction: 0.02, rollouts_per_step: 512, steps_per_adjust: 1000000, seed: 1234,
+               format_bonus: 0.1, max_tokens: 1024, cache_tokens: 256, eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: medium.jsonl, eval_samples: 16, name: medium_filter}, weight: 0.0, evaluation_only: true}

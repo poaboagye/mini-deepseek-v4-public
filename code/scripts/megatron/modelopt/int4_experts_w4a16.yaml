@@ -1,0 +1,34 @@
+# modelopt-schema: modelopt.recipe.config.ModelOptPTQRecipe
+#
+# Decision 9 (spec section 4.4): 4-bit weights on the routed experts only, activations in bf16 (W4A16).
+# INT4, symmetric, one scale per block of 128 input weights, the block maximum as the scale ("max"
+# calibration on the weights, so no calibration data is needed). The attention, the router, the embeddings
+# and the output layer stay bf16.
+#
+# This is nvidia-modelopt 0.48.0's shipped recipe general/ptq/int4_blockwise_weight_only.yaml with one change:
+# the weight pattern is ModelOpt's own experts pattern ('*.experts.*weight_quantizer', from
+# configs/ptq/units/experts_nvfp4.yaml), not every weight. Entries apply in order and later ones win
+# (modelopt/torch/quantization/conversion.py), so: disable everything, enable the expert weights, then
+# ModelOpt's default exclusions (router, output layer, ...).
+#
+# In Megatron's ModelOpt layer spec the experts are SequentialMLP, so the quantizers are named
+# decoder.layers.<L>.mlp.experts.local_experts.<E>.linear_fc{1,2}.weight_quantizer:
+# 16 layers x 64 experts x 2 = 2,048 enabled quantizers.
+metadata:
+  description: W4A16 INT4 block-128 on the routed-expert weights only, max calibration.
+
+imports:
+  base_disable_all: configs/ptq/units/base_disable_all
+  default_disabled_quantizers: configs/ptq/units/default_disabled_quantizers
+  int4_per_block: configs/numerics/int4_per_block
+
+quantize:
+  algorithm: max
+  quant_cfg:
+    - $import: base_disable_all
+    - quantizer_name: '*.experts.*weight_quantizer'
+      cfg:
+        $import: int4_per_block
+    - quantizer_name: '*input_quantizer'
+      enable: false
+    - $import: default_disabled_quantizers

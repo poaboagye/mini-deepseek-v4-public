@@ -1,0 +1,24 @@
+# The MoE teacher for the dense-student distillation (spec section 5.1, decision 10), as ModelOpt's distillation
+# reads it (megatron/post_training/model_builder.py, _load_teacher_model_config): the student's validated arguments
+# with these fields replaced, in get_args() names. Values and types are the ones our MoE arrays (MODEL, MOE_BASE,
+# ROUTER_V4 in common.sh) have after Megatron's validate_args, which turns the one-element balancing lists into
+# single values (megatron/training/arguments.py L1636-1639). tests/test_modelopt_configs.py checks every field.
+# Everything not listed (attention style, RoPE, norms, sequence length, vocabulary) is the same in both models.
+num_layers: 16
+hidden_size: 2048
+ffn_hidden_size: 8192
+num_attention_heads: 32
+num_query_groups: 4
+kv_channels: 64            # given explicitly: ModelOpt drops the student's value before applying this file
+num_experts: 64
+moe_ffn_hidden_size: 1024
+moe_router_topk: 8
+moe_token_dispatcher_type: alltoall
+moe_router_dtype: fp32
+moe_router_score_function: sqrtsoftplus
+moe_router_enable_expert_bias: true
+moe_router_bias_update_rate: 0.001
+moe_router_load_balancing_type: seq_aux_loss
+moe_aux_loss_coeff: 0.0001
+moe_router_topk_scaling_factor: 2.5
+activation_func_clamp_value: 10.0

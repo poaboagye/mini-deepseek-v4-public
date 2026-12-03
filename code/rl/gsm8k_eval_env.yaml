@@ -1,0 +1,10 @@
+# Megatron RL environment config (train_rl.py --langrl-env-config) for GSM8K alone, greedy: the 4-bit model's accuracy
+# after QAT (metrics reference, Evaluation Checkpoints: "After QAT: GSM8K accuracy (should hold)"; RUNBOOK B6), with
+# eval.sh EVAL_MODELOPT=1. The curriculum agent is listed because Megatron's WeightedMultiTask needs one agent with a
+# positive weight; it is not trained in this mode. rl/megatron_agent.py.
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: easy, dev_fraction: 0.02, rollouts_per_step: 512, steps_per_adjust: 50, seed: 1234,
+               format_bonus: 0.1, max_tokens: 1024, cache_tokens: 256, eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: gsm8k_test.jsonl, eval_samples: 0}, weight: 0.0, evaluation_only: true}

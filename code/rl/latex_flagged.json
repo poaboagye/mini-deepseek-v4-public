@@ -1,0 +1,240 @@
+{
+ "what": "Problems where the checker audit (row 1) found a wrong answer or a wrong structure accepted. Decision 11a (decided 2026-11-25): the 9 in the RL hard tier are dropped from training, and the 19 in the MATH test are left out of its score and reported as excluded. Identified by rl.curriculum_data.question_hash.",
+ "source": "logs/checker_audit_20261125_flagged.json (scripts/audit_checker.py; LaTeX checker math-verify 0.9.0)",
+ "hard.jsonl": [
+  {
+   "question_sha1": "0ce153ecd17e43f29d024beb6d524c4d78ba95a4",
+   "question_start": "The equations $2x+7=3$ and $bx-10=-2$ have the same solution $x$. What is the va",
+   "gold": "b = -4",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "46d47ed5e5fc3749ce6c591bdacbfffed754d5a8",
+   "question_start": "Given that $x+\\sin y=2008$ and $x+2008 \\cos y=2007$, where $0 \\leq y \\leq \\frac{",
+   "gold": "2007 + \\frac\\pi 2",
+   "cases": [
+    "wrong_accepted:digit_bump",
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "4d1fd2e0c4141575338d073ce73d97e1b1ec2749",
+   "question_start": "Stephan has been busy at work writing all the possible rearrangements of the let",
+   "gold": "7\\text{ hours}.",
+   "cases": [
+    "wrong_accepted:plus_1"
+   ]
+  },
+  {
+   "question_sha1": "53b7c02c63c0e3ae2ff74ba03a83ea4ed93067ab",
+   "question_start": "Compute $\\begin{pmatrix} 1 & -1 \\\\ 1 & 0 \\end{pmatrix}^3.$",
+   "gold": "\\begin{pmatrix} -1 & 0 \\\\ 0 & -1 \\end{pmatrix}.",
+   "cases": [
+    "wrong_accepted:digit_bump",
+    "wrong_accepted:negated",
+    "wrong_accepted:plus_1"
+   ]
+  },
+  {
+   "question_sha1": "55e6aa36f3dd19e12f6df801e670f2078e4c9e3b",
+   "question_start": "Solve for $x$: $$5^{x + 4} = 125^x.$$",
+   "gold": "x = 2",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "6997dc6f5147d301f5e9ff04e1f70fb24eb23579",
+   "question_start": "The side of a triangle are 2, 2, and $\\sqrt{6} - \\sqrt{2}.$ Enter the angles of ",
+   "gold": "75^\\circ, 75^\\circ",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "8a4012e4ec71c536433528acd485b7e22396760e",
+   "question_start": "Compute \\[\\begin{pmatrix} 0 & c & -b \\\\ -c & 0 & a \\\\ b & -a & 0 \\end{pmatrix} \\",
+   "gold": "\\begin{pmatrix} 0 & 0 & 0 \\\\ 0 & 0 & 0 \\\\ 0 & 0 & 0 \\end{pmatrix}",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "b7268f0594f8d595b11e6980ab692f2cf9aca442",
+   "question_start": "If $\\mathbf{v} \\times \\mathbf{w} = \\begin{pmatrix} 5 \\\\ -2 \\\\ 4 \\end{pmatrix},$ ",
+   "gold": "\\begin{pmatrix} 0 \\\\ 0 \\\\ 0 \\end{pmatrix}",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "b818d498c150b96e71aebbfaea7f86408be65eb9",
+   "question_start": "Find all values of $r$ such that $\\lfloor r \\rfloor + r = 12.2$.",
+   "gold": "r=6.2",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  }
+ ],
+ "math_test.jsonl": [
+  {
+   "question_sha1": "144b258317a4d54ec4ed3cbbb135f1967320d37b",
+   "question_start": "Three squares each have sides of length 6 units and overlap each other as shown ",
+   "gold": "90\\text{ square\nunits}",
+   "cases": [
+    "wrong_accepted:plus_1"
+   ]
+  },
+  {
+   "question_sha1": "182896c1e75174b98a12cf9f4038c99f06699489",
+   "question_start": "Let $a_1, a_2, \\ldots, a_{2005}$ be real numbers such that $$\\begin{array}{ccccc",
+   "gold": "\\frac{1}{2004!}",
+   "cases": [
+    "wrong_accepted:digit_bump",
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "18c1841190fb7428b42327913148b018c84748c4",
+   "question_start": "Tara rolls three standard dice once. What is the probability that the sum of the",
+   "gold": "100\\%",
+   "cases": [
+    "wrong_accepted:one"
+   ]
+  },
+  {
+   "question_sha1": "354f318683a2f59e9bc960f3f66c161e56948825",
+   "question_start": "Heisenberg's Uncertainty Principle says that the product of the error in the mea",
+   "gold": "100\\%",
+   "cases": [
+    "wrong_accepted:one"
+   ]
+  },
+  {
+   "question_sha1": "38d2bb345c0b0efac3ede4b5cf6624656e8d4c8b",
+   "question_start": "Find the ratio of the circumference of a circle with radius 1.125 to the circumf",
+   "gold": "1:1",
+   "cases": [
+    "wrong_accepted:one"
+   ]
+  },
+  {
+   "question_sha1": "48251ac77aafbecbdd7efde3b725b1c54c9b6f52",
+   "question_start": "Jane has been growing two bacteria farms. Bacteria farm Rod has a starting popul",
+   "gold": "x = 3",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "559c63b4604b90d2ba30b0548335ce05a92ecb4c",
+   "question_start": "The point at $(a, b)$ on a Cartesian plane is reflected over the $y$-axis to the",
+   "gold": "b=0",
+   "cases": [
+    "wrong_accepted:negated",
+    "wrong_accepted:zero",
+    "structure_accepted:gold_only_in_think"
+   ]
+  },
+  {
+   "question_sha1": "5bd7c23ea68621f5d7298cd4e4af980d61aa5758",
+   "question_start": "What is the smallest 9 digit number of the form $aaa, \\! aaa, \\! aaa$ such that ",
+   "gold": "111, \\! 111, \\! 111",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "680468b7c785e932e11eefd7581495c7d918bb68",
+   "question_start": "The parabola $y=ax^2+bx+c$ has vertex $(p,p)$ and $y$-intercept $(0,-p)$, where ",
+   "gold": "b=4",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "7430b9e6e85a1dd29974726f5a41b72e3010a6e3",
+   "question_start": "Find all values of $x$ that satisfy the equation $x = \\!\\sqrt{11-2x} + 4$.",
+   "gold": "x=5",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "7ae2a9f37d2886cc51eb7dea3a4c4e65b86e14f2",
+   "question_start": "Evaluate $\\log_{\\sqrt[3]{5}}125$.",
+   "gold": "x=9",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "84951cc2808bcf2c4886341b7f057eb2e6483d11",
+   "question_start": "Compute $\\begin{pmatrix} 4 \\\\ 5 \\\\ -1 \\end{pmatrix} \\times \\begin{pmatrix} 4 \\\\ ",
+   "gold": "\\begin{pmatrix} 0 \\\\ 0 \\\\ 0 \\end{pmatrix}",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "8a5d9c9bd52eb8170ebf55d30e27ac6e82e54e76",
+   "question_start": "Find all solutions to $x(x+10) = 10(-10-x)$.",
+   "gold": "x=-10",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "abe0458caf089384a11d4391ac6119c084e58ed2",
+   "question_start": "Solve for $x$: $$\\left(\\frac{1}{9}\\right)^x = 3^{x+3}.$$",
+   "gold": "x = -1",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "b7c43e02532646924f7adeb19d559af429731b99",
+   "question_start": "A bin has 5 white balls and $k$ black balls in it, where $k$ is an unknown posit",
+   "gold": "k = 15",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "c58fec9d58198f2e0ce015c11bf3cb5d3c55ab48",
+   "question_start": "$12! = 47a001600$, for some digit $a$. What is the value of $a$?",
+   "gold": "a=9",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "e1996d4117a782dfc0cc0abcf6008f65a398abf3",
+   "question_start": "Find the equation of the asymptote of the graph of $r = \\cos 2 \\theta \\sec \\thet",
+   "gold": "x = -1",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  },
+  {
+   "question_sha1": "ef2ba2bcc351233bb76c9d7945d3d9ee80433773",
+   "question_start": "A unit square is rotated $45^\\circ$ about its center. What is the area of the re",
+   "gold": "\\frac \\pi4 + 2 - \\sqrt2",
+   "cases": [
+    "wrong_accepted:digit_bump",
+    "wrong_accepted:negated",
+    "wrong_accepted:plus_1"
+   ]
+  },
+  {
+   "question_sha1": "f80506ec165e54c40177250c66f27ab8fc3be768",
+   "question_start": "Solve for $x$: $$\\left(\\frac{1}{25}\\right)^{x + 2} = 125^{-x}.$$",
+   "gold": "x = 4",
+   "cases": [
+    "wrong_accepted:negated"
+   ]
+  }
+ ]
+}

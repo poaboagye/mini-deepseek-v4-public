@@ -1,0 +1,13 @@
+# Distillation settings for the dense student's teacher arm (spec section 5.1, decision 10), in nvidia-modelopt
+# 0.48.0's DistillationConfig fields (modelopt/torch/distill/plugins/megatron.py).
+#
+# ModelOpt's loss is (1 - kd_loss_alpha) * CE + kd_loss_alpha * KL(teacher || student), the KL on the output
+# logits at the given temperature, with no T^2 factor. With alpha 0.5 that is 0.5 * (CE + KL). Adam's update does
+# not change when the loss is multiplied by a constant, except through gradient clipping (and its tiny epsilon);
+# weight decay is decoupled. So distill.sh halves the clip threshold in this arm (0.5 instead of 1): the run then
+# follows CE + 1.0 * KL, with the CE weight 1 and the clipping of the no-teacher arm. T = 1 is the deployment
+# temperature, so the KL is trained and measured at the same temperature.
+logit_layers: ["output_layer", "output_layer"]
+intermediate_layer_pairs: []
+kd_loss_alpha: 0.5
+logit_kl_temperature: 1.0

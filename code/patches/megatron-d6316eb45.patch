@@ -1,0 +1,537 @@
+diff --git a/megatron/core/inference/engines/dynamic_engine.py b/megatron/core/inference/engines/dynamic_engine.py
+index 4ed44f1b0..9358c0d27 100644
+--- a/megatron/core/inference/engines/dynamic_engine.py
++++ b/megatron/core/inference/engines/dynamic_engine.py
+@@ -1283,6 +1283,9 @@ class DynamicInferenceEngine(AbstractEngine):
+                     "schedule_output_path": coordinator_schedule_output_path,
+                     "hostname": hostname,
+                 },
++                # A daemon, as the text server's processes are (text_generation_server.py): after a crash in the
++                # parent, Python's exit would otherwise wait for a coordinator that was never told to stop.
++                daemon=True,
+             )
+             self.inference_coordinator_process.start()
+             await await_process_call(dp_pipe.poll, self.inference_coordinator_process)
+diff --git a/megatron/core/tokenizers/text/libraries/sft_tokenizer.py b/megatron/core/tokenizers/text/libraries/sft_tokenizer.py
+index bb70d7fa5..2e0d43387 100644
+--- a/megatron/core/tokenizers/text/libraries/sft_tokenizer.py
++++ b/megatron/core/tokenizers/text/libraries/sft_tokenizer.py
+@@ -85,9 +85,20 @@ class SFTTokenizer:
+                 has_system_role=True,
+             )
+         elif prompt_format == "identity":
++            # Tokenizers without an <unk> token (Llama 3) map it to None, which would put None into the padded
++            # sequences; fall back to the tokenizer's own pad token. A pad equal to EOS is refused: the dataset
++            # masks every label equal to the pad, so the end-of-text label would never be learned.
++            pad_token_id = tokenizer.convert_tokens_to_ids("<unk>")
++            if pad_token_id is None:
++                pad_token_id = tokenizer.pad_token_id
++            if pad_token_id is None or pad_token_id == tokenizer.eos_token_id:
++                raise ValueError(
++                    "identity prompt format needs an <unk> or a pad token distinct from EOS, got "
++                    f"pad={pad_token_id}, eos={tokenizer.eos_token_id}"
++                )
+             self._prompt_config = PromptConfig(
+                 assistant_prefix_len=0,
+-                pad_token_id=tokenizer.convert_tokens_to_ids("<unk>"),
++                pad_token_id=pad_token_id,
+                 custom_chat_template=identity_template,
+                 has_bos=False,
+                 has_system_role=True,
+diff --git a/megatron/rl/agent/registry.py b/megatron/rl/agent/registry.py
+index e2f520915..b96c1d46e 100644
+--- a/megatron/rl/agent/registry.py
++++ b/megatron/rl/agent/registry.py
+@@ -17,6 +17,9 @@ AGENT_REGISTRY: dict[str, str] = {
+     "AIMEAgent": "examples.rl.environments.math.aime_agent:AIMEAgent",
+     "NemoGymAgent": "nemogym2mrl.nemo_gym_agent:NemoGymAgent",
+     "AceMathAgent": "environments.acemath_agent:AceMathAgent",
++    # The mini DeepSeek V4 run's arithmetic curriculum (MyModel/code/rl/megatron_agent.py; MyModel/code on PYTHONPATH).
++    "CurriculumMathAgent": "rl.megatron_agent:CurriculumMathAgent",
++    "HeldOutTestAgent": "rl.megatron_agent:HeldOutTestAgent",
+ }
+ 
+ 
+diff --git a/megatron/rl/rl_utils.py b/megatron/rl/rl_utils.py
+index 54943a9fe..e16ba4ec2 100644
+--- a/megatron/rl/rl_utils.py
++++ b/megatron/rl/rl_utils.py
+@@ -1252,7 +1252,9 @@ def get_logprobs(model, tokens, position_ids, no_grad=False, sequence_packing=Fa
+ 
+ 
+ def calculate_grpo_advantages(
+-    rewards: list[list[float]], num_turns: list[list[int]]
++    rewards: list[list[float]],
++    num_turns: list[list[int]],
++    correct: list[list[bool | None]] | None = None,
+ ) -> list[float]:
+     """Calculate GRPO advantages from rewards.
+ 
+@@ -1296,6 +1298,19 @@ def calculate_grpo_advantages(
+     )
+ 
+     advantages = (rewards - reward_means) / (1e-4 + reward_stds)
++    if correct is not None:
++        # Groups whose real rollouts are all correct or all wrong get advantage 0, judged by correctness rather than
++        # reward: a format bonus or a length penalty can make rewards differ inside an all-wrong group. A group in
++        # which any real rollout lacks the flag (None) is left as it is.
++        flags = np.array([[np.nan if c is None else float(c) for c in g] for g in correct], dtype=np.float64)
++        assert flags.shape == rewards.shape, (
++            f"correct must match rewards in shape, got {flags.shape} and {rewards.shape}"
++        )
++        known = np.where(real_mask, ~np.isnan(flags), True).all(axis=-1, keepdims=True)
++        n_correct = np.where(real_mask & ~np.isnan(flags), flags, 0.0).sum(axis=-1, keepdims=True)
++        n_real = real_mask.sum(axis=-1, keepdims=True)
++        no_signal = known & ((n_correct == 0) | (n_correct == n_real))
++        advantages = np.where(no_signal, 0.0, advantages)
+     return np.where(real_mask, advantages, 0.0).flatten().tolist()
+ 
+ 
+@@ -1360,9 +1375,13 @@ def compute_group_stats(
+     tokenizer: MegatronTokenizer,
+     seq_len: int,
+     request_ledger: dict[str, FinishedRequestRecord],
++    filter_by_correctness: bool = False,
+ ) -> RolloutStats:
+     """Add group-based rollout stats for logging.
+ 
++    With filter_by_correctness, each rollout's optional `correct` flag (set by the agent) goes to
++    calculate_grpo_advantages, which zeroes the groups that are all correct or all wrong.
++
+     Args:
+         rollouts: Rollouts to generate the stats for. Each inner list is a group (as in GRPO group), i.e. all rollouts are for the same prompt.
+         tokenizer: Tokenizer to tokenize the rollouts in case they are raw strings.
+@@ -1378,6 +1397,7 @@ def compute_group_stats(
+     turn_lens = []
+     traj_lens = []
+     rewards = []
++    correct = []
+     env_ids = []
+     group_reward_ids = []
+     num_turns = [] # num_turns per traj
+@@ -1389,6 +1409,7 @@ def compute_group_stats(
+     all_failure_reasons = []
+     for group in rollouts:
+         group_rewards = []
++        group_correct = []
+         group_traj_lengths = []
+         group_turn_lengths = []
+         group_num_turns = []
+@@ -1431,6 +1452,7 @@ def compute_group_stats(
+                 )
+             group_num_turns.append(len(rollout.trajectory))
+             group_rewards.append(rollout.reward)
++            group_correct.append(getattr(rollout, 'correct', None))
+             # Multi-turn TokenRollout turns re-encode the full prior conversation.
+             # Report the incremental tokens each turn adds (env observation + generation);
+             # these sum to the final conversation length.
+@@ -1486,6 +1508,7 @@ def compute_group_stats(
+         turn_lens.append(group_turn_lengths)
+         env_ids.append(group[0].env_id) # All rollouts in a group share the env_id by design.
+         rewards.append(group_rewards)
++        correct.append(group_correct)
+         # https://arxiv.org/abs/2504.21233 reports that lens variance hurts.
+         # Let's track this.
+         num_turns.append(group_num_turns)
+@@ -1499,7 +1522,9 @@ def compute_group_stats(
+         # with the inner list being the group data.
+         env_ids=env_ids,
+         num_turns=num_turns,
+-        advantages=calculate_grpo_advantages(rewards, num_turns),
++        advantages=calculate_grpo_advantages(
++            rewards, num_turns, correct=correct if filter_by_correctness else None
++        ),
+         min_piold_to_inf_prob=None,
+         max_piold_to_inf_prob=None,
+         mean_piold_to_inf_prob=None,
+@@ -2378,7 +2403,10 @@ def prepare_data_for_update(
+ 
+     with nvtx_range("rl/prepare-data-for-update", time=True):
+         with nvtx_range("rl/compute-group-stats", time=True):
+-            group_stats = compute_group_stats(rollouts, tokenizer, args.seq_length, request_ledger)
++            group_stats = compute_group_stats(
++                rollouts, tokenizer, args.seq_length, request_ledger,
++                filter_by_correctness=args.grpo_filter_groups_by_correctness,
++            )
+ 
+         # Now split the rollouts across the data parallel ranks for training
+         # This needs to be done at this point because we are about to calculate logprobs
+@@ -2625,9 +2653,9 @@ def prepare_data_for_update(
+                     )
+                     # We run the above to fill in the inference/train side mismatch stats.
+                     # We do the above for logging purposes.
+-                    # Nullify logprobs if not used in IS correction,
+-                    if not args.rl_inference_logprobs_is_correction:
+-                        inference_logprobs = None
++                    # (Our patch: the aligned log-probs stay in the batch even when the IS correction is off.
++                    # train_rl.py gives them to the loss only with the correction on, and our sampler-learner
++                    # statistics need them; nulled here, the batch carried zeros, so the "gap" was -log p.)
+             with nvtx_range("rl/create-dataloader", time=True):
+                 # Because of multiturn, our batch sizes for non-sequence packed trajectories are not fixed anymore.
+                 # As in sequence packing above, we need to reconfigure it too.
+@@ -2649,7 +2677,7 @@ def prepare_data_for_update(
+                     original_position_ids,
+                     ref_logprobs,
+                 ]
+-                if is_correction and inference_logprobs is not None:
++                if inference_logprobs is not None:  # our patch: whether or not the IS correction is on
+                     dataset_tensors.append(inference_logprobs)
+                 else:
+                     dataset_tensors.append(torch.zeros_like(old_logprobs))
+@@ -2890,9 +2918,18 @@ def calculate_grpo_loss(
+     is_truncation_coef: float | None = None,
+     seq_starts: list | None = None,
+     seq_lengths: list | None = None,
++    importance_sampling_level: str = "token",
++    loss_mask: torch.Tensor | None = None,
+ ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+     """Get GRPO loss, the kl term of the loss and the pi/pi_{old} ratios.
+ 
++    With importance_sampling_level="sequence" this is GSPO (Zheng et al., arXiv:2507.18071): one length-normalised
++    ratio per sequence, s_i = exp(mean_t[log pi(y_t) - log pi_old(y_t)]) over the loss-mask tokens, clipped as a
++    whole. Each token carries s_i as its ratio value with gradient s_i * d log pi(y_t) (the GSPO-token form), and
++    each token's loss is divided by its sequence's length, so a sequence's tokens sum to that sequence's loss; the
++    caller then divides by the number of sequences (train_rl.loss_func). Needs loss_mask [batch, seq]; packed
++    sequences are not supported in this mode.
++
+     Args:
+         current_logprobs: pi logprobs, [batch, seq] for unpacked or [1, bin_size] for packed.
+         old_logprobs: pi_{old} logprobs, [batch, seq] for unpacked or [1, bin_size] for packed.
+@@ -2924,7 +2961,23 @@ def calculate_grpo_loss(
+             f"WARNING: Shape mismatch - current_logprobs: {current_logprobs.shape}, old_logprobs: {old_logprobs.shape}",
+         )
+ 
+-    ratios = (current_logprobs - old_logprobs).exp()
++    if importance_sampling_level not in ("token", "sequence"):
++        raise ValueError(
++            f"importance_sampling_level must be 'token' or 'sequence', got {importance_sampling_level!r}"
++        )
++    sequence_level = importance_sampling_level == "sequence"
++    if sequence_level:
++        if seq_starts is not None or seq_lengths is not None:
++            raise NotImplementedError("sequence-level importance sampling does not support packed sequences")
++        if loss_mask is None:
++            raise ValueError("sequence-level importance sampling needs loss_mask")
++        mask = loss_mask.to(current_logprobs.dtype)
++        lengths = mask.sum(dim=-1, keepdim=True).clamp(min=1.0)
++        log_seq_ratios = ((current_logprobs - old_logprobs) * mask).sum(dim=-1, keepdim=True) / lengths
++        # Value s_i at every token of sequence i; gradient s_i * d log pi(y_t).
++        ratios = (log_seq_ratios.detach() + current_logprobs - current_logprobs.detach()).exp()
++    else:
++        ratios = (current_logprobs - old_logprobs).exp()
+     clamped_ratios = ratios.clamp(1 - clamp_eps_lower, 1 + clamp_eps_upper)
+     truncated_from_above = torch.gt(ratios, 1 + clamp_eps_upper)
+     truncated_from_below = torch.lt(ratios, 1 - clamp_eps_lower)
+@@ -2955,7 +3008,13 @@ def calculate_grpo_loss(
+ 
+     is_weights = torch.tensor(1.0, dtype=old_logprobs.dtype).to(old_logprobs.device)
+     if inference_logprobs is not None:
+-        is_weights = (old_logprobs - inference_logprobs).exp()
++        if sequence_level:
++            # One weight per sequence: the geometric mean of the token weights, like the sequence ratio.
++            is_weights = (
++                ((old_logprobs - inference_logprobs) * mask).sum(dim=-1, keepdim=True) / lengths
++            ).exp()
++        else:
++            is_weights = (old_logprobs - inference_logprobs).exp()
+         if is_truncation_coef is not None:
+             is_weights = torch.min(
+                 is_weights,
+@@ -2967,10 +3026,55 @@ def calculate_grpo_loss(
+         + kl_beta * kl_term
+         - entropy_weight * entropy_term
+     )
++    if sequence_level:
++        # A sequence's tokens now sum to its loss: the policy term once, plus beta times its mean k3 KL.
++        loss = loss / lengths
+ 
+     return loss, kl_term, ratios, entropy_term, truncated_from_above, truncated_from_below
+ 
+ 
++@torch.no_grad()
++def gspo_sequence_stats(
++    ratios: torch.Tensor,
++    advantages: torch.Tensor,
++    kl_term: torch.Tensor,
++    loss_mask: torch.Tensor,
++    clamp_eps_lower: float,
++    clamp_eps_upper: float,
++    old_logprobs: torch.Tensor | None = None,
++    inference_logprobs: torch.Tensor | None = None,
++) -> dict[str, torch.Tensor]:
++    """Per-sequence training statistics, for logging only (unpacked [batch, seq] tensors).
++
++    Returns [batch] tensors:
++        log_ratio: log of the sequence ratio (the masked mean of log pi/pi_old);
++        advantage;
++        clipped: the clip acts, in the direction of the advantage
++                 (s > 1 + eps_upper with A > 0, or s < 1 - eps_lower with A < 0);
++        kl: the masked mean of the k3 KL term;
++        tokens: the number of loss-mask tokens.
++    With the inference engine's log-probs of the same tokens (old_logprobs is the trainer's, at the same weights),
++    also, per sequence: gap (mean |log p_train - log p_gen|), d3 (mean of w - 1 - log w, w = p_train / p_gen)
++    and w2 (mean of w^2; E[w^2] = exp(D2)).
++    """
++    mask = loss_mask.to(torch.float32)
++    tokens = mask.sum(dim=-1)
++    denom = tokens.clamp(min=1.0)
++    log_ratio = (torch.log(ratios.float()) * mask).sum(dim=-1) / denom
++    s = log_ratio.exp()
++    adv = advantages.reshape(-1).float()
++    clipped = ((adv > 0) & (s > 1 + clamp_eps_upper)) | ((adv < 0) & (s < 1 - clamp_eps_lower))
++    stats = {"log_ratio": log_ratio, "advantage": adv, "clipped": clipped,
++             "kl": (kl_term.float() * mask).sum(dim=-1) / denom, "tokens": tokens}
++    if old_logprobs is not None and inference_logprobs is not None:
++        diff = (old_logprobs.float() - inference_logprobs.float()) * mask
++        w = diff.exp()
++        stats["gap"] = diff.abs().sum(dim=-1) / denom
++        stats["d3"] = ((w - 1 - diff) * mask).sum(dim=-1) / denom
++        stats["w2"] = ((w * w) * mask).sum(dim=-1) / denom
++    return stats
++
++
+ @contextmanager
+ def megatron_rl_inference_mode(
+     model: list[LanguageModule],
+diff --git a/megatron/training/config/rl_config.py b/megatron/training/config/rl_config.py
+index 2f0504c5a..079b70cb3 100644
+--- a/megatron/training/config/rl_config.py
++++ b/megatron/training/config/rl_config.py
+@@ -82,6 +82,16 @@ class RLConfig:
+     grpo_filter_groups_with_same_reward: bool = False
+     """Filter groups with same reward."""
+ 
++    grpo_importance_sampling_level: Literal["token", "sequence"] = "token"
++    """Importance-sampling level of the GRPO ratio. "token": per-token ratios (GRPO). "sequence": one
++    length-normalised ratio per sequence, clipped as a whole, with the loss averaged over sequences (GSPO,
++    arXiv:2507.18071). The sequence level does not support --rl-use-sequence-packing."""
++
++    grpo_filter_groups_by_correctness: bool = False
++    """Give zero advantage to groups whose rollouts are all correct or all wrong, judged by each rollout's
++    `correct` flag rather than by its reward: a format bonus or a length penalty can make rewards differ inside
++    an all-wrong group. Has no effect on groups whose rollouts do not carry the flag."""
++
+     langrl_env_config: str | None = None
+     """Path to YAML config file for RL environment configuration."""
+ 
+diff --git a/megatron/training/wandb_utils.py b/megatron/training/wandb_utils.py
+index 055e8ca1b..9aed367ee 100644
+--- a/megatron/training/wandb_utils.py
++++ b/megatron/training/wandb_utils.py
+@@ -1,5 +1,6 @@
+ # Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
+ 
++import time
+ from pathlib import Path
+ from typing import Tuple
+ 
+@@ -29,16 +30,27 @@ def on_save_checkpoint_success(checkpoint_path: str, tracker_filename: str, save
+     wandb_writer = get_wandb_writer()
+ 
+     if wandb_writer:
+-        metadata = {"iteration": iteration}
+-        artifact_name, artifact_version = _get_artifact_name_and_version(Path(save_dir), Path(checkpoint_path))
+-        artifact = wandb_writer.Artifact(artifact_name, type="model", metadata=metadata)
+-        # wandb's artifact.add_reference requires absolute paths
+-        checkpoint_path = str(Path(checkpoint_path).resolve())
+-        artifact.add_reference(f"file://{checkpoint_path}", checksum=False)
+-        artifact.add_file(tracker_filename)
+-        wandb_writer.run.log_artifact(artifact, aliases=[artifact_version])
+-        wandb_tracker_filename = _get_wandb_artifact_tracker_filename(save_dir)
+-        wandb_tracker_filename.write_text(f"{wandb_writer.run.entity}/{wandb_writer.run.project}")
++        # Rank 0 writes the tracker file and this runs on the last rank with no barrier between them, so with several
++        # GPUs the file can be missing here ("Path is not a file" ended a run after its save, 8 x H100, 2026-11-26).
++        # Wait briefly for it, add it only if present, and never let the artifact's logging stop training.
++        for _ in range(10):
++            if Path(tracker_filename).is_file():
++                break
++            time.sleep(1)
++        try:
++            metadata = {"iteration": iteration}
++            artifact_name, artifact_version = _get_artifact_name_and_version(Path(save_dir), Path(checkpoint_path))
++            artifact = wandb_writer.Artifact(artifact_name, type="model", metadata=metadata)
++            # wandb's artifact.add_reference requires absolute paths
++            checkpoint_path = str(Path(checkpoint_path).resolve())
++            artifact.add_reference(f"file://{checkpoint_path}", checksum=False)
++            if Path(tracker_filename).is_file():
++                artifact.add_file(tracker_filename)
++            wandb_writer.run.log_artifact(artifact, aliases=[artifact_version])
++            wandb_tracker_filename = _get_wandb_artifact_tracker_filename(save_dir)
++            wandb_tracker_filename.write_text(f"{wandb_writer.run.entity}/{wandb_writer.run.project}")
++        except Exception as exc:  # the artifact is a record of the checkpoint, not part of it
++            print_rank_last(f"WARNING: the W&B artifact for the checkpoint at iteration {iteration} was not logged: {exc}")
+ 
+ 
+ def on_load_checkpoint_success(checkpoint_path: str, load_dir: str) -> None:
+diff --git a/train_rl.py b/train_rl.py
+index 2b6901cd8..1be458357 100644
+--- a/train_rl.py
++++ b/train_rl.py
+@@ -1,6 +1,7 @@
+ # Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ 
+ import inspect
++import json
+ import os
+ from contextlib import nullcontext
+ from functools import partial
+@@ -16,6 +17,7 @@ from megatron.core.rerun_state_machine import get_rerun_state_machine
+ from megatron.core.utils import StragglerDetector
+ from megatron.rl.rl_utils import (
+     calculate_grpo_loss,
++    gspo_sequence_stats,
+     get_logprobs,
+     get_rl_runtime_state,
+     load_packed_data_by_index,
+@@ -91,6 +93,7 @@ def loss_func(
+     truncated_from_above: torch.Tensor,
+     truncated_from_below: torch.Tensor,
+     output_tensor: torch.Tensor,
++    stats_inputs: dict | None = None,
+ ):
+     """Loss function.
+ 
+@@ -125,7 +128,14 @@ def loss_func(
+     # Avoid division by zero for empty bins
+     if total_tokens == 0:
+         total_tokens = torch.tensor(1.0, device=loss_mask_flat.device)
+-    loss = torch.cat([torch.sum(losses_flat * loss_mask_flat).view(1), total_tokens.view(1)])
++    loss_count = total_tokens
++    if args.grpo_importance_sampling_level == "sequence":
++        # GSPO: calculate_grpo_loss divided each token's loss by its sequence's length, so dividing the sum by
++        # the number of sequences gives the mean over sequences. Reporting below stays per token.
++        loss_count = torch.clamp(
++            (loss_mask.reshape(loss_mask.shape[0], -1).sum(dim=-1) > 0).sum().float(), min=1.0
++        )
++    loss = torch.cat([torch.sum(losses_flat * loss_mask_flat).view(1), loss_count.view(1)])
+ 
+     # Ensure all tensors are on the same device as losses
+     device = losses.device
+@@ -181,12 +191,40 @@ def loss_func(
+         'rl/truncated_from_below': reporting_truncated_from_below,
+     }
+ 
++    # Per-sequence statistics (logging only): the means go to TensorBoard/W&B with the other rl/ entries; every
++    # sequence's row goes to RL_SEQ_STATS_DIR/rank<r>.jsonl, if set (KL median and p99, per-update views).
++    if stats_inputs is not None and kl_term is not None:
++        stats = gspo_sequence_stats(
++            ratios, stats_inputs["advantages"].to(device), kl_term, loss_mask, args.grpo_clamp_eps_lower,
++            args.grpo_clamp_eps_upper, stats_inputs["old_logprobs"], stats_inputs["inference_logprobs"])
++        valid = (stats["tokens"] > 0).float()
++        n_seq = valid.sum()
++        output_dict["rl/clipped_sequences"] = torch.cat(
++            [(stats["clipped"].float() * valid).sum().view(1), n_seq.view(1)])
++        output_dict["rl/seq_kl"] = torch.cat([(stats["kl"] * valid).sum().view(1), n_seq.view(1)])
++        output_dict["rl/abs_log_seq_ratio"] = torch.cat(
++            [(stats["log_ratio"].abs() * valid).sum().view(1), n_seq.view(1)])
++        if "gap" in stats:
++            for key in ("gap", "d3", "w2"):  # token-weighted means
++                output_dict[f"rl/sampler_learner_{key}"] = torch.cat(
++                    [(stats[key] * stats["tokens"]).sum().view(1), stats["tokens"].sum().view(1)])
++        out_dir = os.environ.get("RL_SEQ_STATS_DIR")
++        if out_dir:
++            os.makedirs(out_dir, exist_ok=True)
++            rank = torch.distributed.get_rank() if torch.distributed.is_initialized() else 0
++            rows = {k: v.tolist() for k, v in stats.items()}
++            with open(os.path.join(out_dir, f"rank{rank}.jsonl"), "a") as f:
++                for i in range(len(rows["tokens"])):
++                    if rows["tokens"][i] > 0:
++                        f.write(json.dumps({"iteration": getattr(args, "curr_iteration", None),
++                                            **{k: rows[k][i] for k in rows}}) + "\n")
++
+     # Add metadata about number of sequences processed in this batch
+     # This is crucial for correct sample counting with sequence packing
+     # Note: This information needs to be determined in forward_step where we have access to the batch data
+     # The loss_func doesn't have direct access to this information
+ 
+-    return (loss[0].clone(), total_tokens.int(), output_dict)
++    return (loss[0].clone(), loss_count.int(), output_dict)
+ 
+ 
+ def forward_step(data_iterator, model: GPTModel, loss_only: bool = False):
+@@ -206,6 +244,7 @@ def forward_step(data_iterator, model: GPTModel, loss_only: bool = False):
+         batch_data = next(data_iterator)
+     timers('batch-generator').stop()
+ 
++    stats_inputs = None  # per-sequence logging inputs (unpacked batches only)
+     if args.rl_use_sequence_packing:
+         # Get bin index from data iterator
+         bin_tensor = batch_data[0]
+@@ -248,6 +287,12 @@ def forward_step(data_iterator, model: GPTModel, loss_only: bool = False):
+         ref_logprobs = ref_logprobs.cuda()
+         # advantages already on GPU from prepare_data_for_update
+         loss_mask = loss_mask[:, 1:].contiguous().cuda()
++        # For statistics, keep the engine's log-probs even when the IS correction is off (rl_utils.py keeps them in
++        # the batch); the loss gets them only with the correction on. An all-zero tensor is the batch's placeholder
++        # for "no log-probs from the engine": no gap statistics then, rather than a gap against zeros.
++        has_inference = inference_logprobs is not None and bool((inference_logprobs != 0).any())
++        stats_inputs = {"advantages": advantages, "old_logprobs": old_logprobs,
++                        "inference_logprobs": inference_logprobs.cuda() if has_inference else None}
+         inference_logprobs = (
+             inference_logprobs.cuda() if args.rl_inference_logprobs_is_correction else None
+         )
+@@ -320,6 +365,8 @@ def forward_step(data_iterator, model: GPTModel, loss_only: bool = False):
+                     is_truncation_coef=args.rl_importance_sampling_truncation_coef,
+                     seq_starts=seq_starts,
+                     seq_lengths=seq_lengths,
++                    importance_sampling_level=args.grpo_importance_sampling_level,
++                    loss_mask=loss_mask if args.grpo_importance_sampling_level == "sequence" else None,
+                 )
+             )
+             output_tensor = loss
+@@ -333,6 +380,7 @@ def forward_step(data_iterator, model: GPTModel, loss_only: bool = False):
+         entropy_term,
+         truncated_from_above,
+         truncated_from_below,
++        stats_inputs=stats_inputs,
+     )
+ 
+ 
+@@ -386,6 +434,17 @@ if __name__ == "__main__":
+ 
+     from megatron.inference.utils import add_inference_args
+ 
++    def _rl_extra_args(parser):
++        # Our patch: ModelOpt's arguments too, as pretrain_gpt.py has them, so an RL evaluation can load a ModelOpt
++        # (4-bit) checkpoint; the model config below then follows the checkpoint, as in pretrain_gpt.py. Without
++        # nvidia-modelopt, the inference arguments only.
++        parser = add_inference_args(parser)
++        try:
++            from megatron.post_training.arguments import add_modelopt_args
++        except ImportError:
++            return parser
++        return add_modelopt_args(parser)
++
+     # Temporary for transition to core datasets
+     train_valid_test_datasets_provider.is_distributed = True
+ 
+@@ -412,15 +471,28 @@ if __name__ == "__main__":
+             )
+ 
+     args = parse_and_validate_args(
+-        extra_args_provider=add_inference_args,
++        extra_args_provider=_rl_extra_args,
+         args_defaults={},
+     )
+     assert not args.reset_attention_mask, (
+         "--reset-attention-mask is not supported in RL training: "
+         "the forward pass masks via PackedSeqParams and never consumes a dense attention mask."
+     )
++    # Our patch: detect a ModelOpt checkpoint before the model config is built, as pretrain_gpt.py does (L572-578).
++    # The config class picks the builder (training.py builds from cfg_container.model), so a 4-bit checkpoint needs
++    # ModelOptModelConfig; with the plain config the model gets TE norms whose _extra_state the ModelOpt checkpoint
++    # lacks (rehearsal 2026-11-26: "Missing key in checkpoint state_dict: decoder.final_layernorm._extra_state").
++    try:
++        from megatron.post_training.model_builder import ModelOptModelConfig
++        from megatron.post_training.utils import maybe_enable_modelopt
++    except ImportError:
++        ModelOptModelConfig = None
++    if ModelOptModelConfig is not None:
++        maybe_enable_modelopt(args)
+     if is_hybrid_model(args):
+         model_cfg = hybrid_config_from_args(args, vocab_size_from_tokenizer=True)
++    elif ModelOptModelConfig is not None and getattr(args, "modelopt_enabled", False):
++        model_cfg = gpt_config_from_args(args, model_config_cls=ModelOptModelConfig, vocab_size_from_tokenizer=True)
+     else:
+         model_cfg = gpt_config_from_args(args, vocab_size_from_tokenizer=True)
+     full_config = pretrain_cfg_container_from_args(args, model_cfg)

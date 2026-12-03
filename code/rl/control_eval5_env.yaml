@@ -1,0 +1,24 @@
+# control_eval_env.yaml without MATH-500: PocketRL's five other test sets of Table 3, for the base model and the
+# update-100 checkpoint (decided 2026-12-01). MATH-500 is already read for both, with the same agent settings: the
+# base in C6 (control_eval500_env.yaml) and update 100 in the run's own evaluation (control_env.yaml). Leaving it out
+# saves ~12 min of GPU time; the six-set mean combines the two readings (scripts/analyze_control.py). Every setting
+# equals control_eval_env.yaml's (tests/test_control_agents.py checks it). EVAL_PROMPTS=675 covers all of
+# OlympiadBench, the largest set. The curriculum agent (needed: Megatron's WeightedMultiTask wants one agent with
+# positive weight) also grades the dev split greedily: for the update-100 checkpoint, a check that the saved weights
+# are the model the run evaluated.
+- agent_type: CurriculumMathAgent
+  agent_args: {start_tier: medium, dev_fraction: 0.02, rollouts_per_step: 128, steps_per_adjust: 1000000, seed: 1234,
+               prompt_mode: qwen-math, reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: true,
+               eval_samples: 0}
+  weight: 1.0
+  evaluation_only: false
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: aime24.jsonl, eval_samples: 8, name: aime24, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: aime25.jsonl, eval_samples: 8, name: aime25, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: amc23.jsonl, eval_samples: 8, name: amc23, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: minerva_math.jsonl, eval_samples: 8, name: minerva_math, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}
+- {agent_type: HeldOutTestAgent, agent_args: {test_file: olympiadbench.jsonl, eval_samples: 8, name: olympiadbench, prompt_mode: qwen-math,
+   reward_mode: boxed, max_new_tokens: 3000, zero_on_truncation: false}, weight: 0.0, evaluation_only: true}
