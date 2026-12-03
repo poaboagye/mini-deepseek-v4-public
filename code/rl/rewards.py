@@ -5,7 +5,7 @@ One answer format everywhere (SFT, RL and eval): the response is
     <answer> final answer </answer>
 with exactly one <answer> block. Do not prefill "<think>" in the prompt, or the format check fails.
 
-Fixes for the bugs listed in REVISED-CLAUDE-CODE-INSTRUCTIONS.md, STEP 3, Group 1:
+Fixes for the bugs listed in the project plan, STEP 3, Group 1:
 - GSM8K gold answers are taken from after the "####" delimiter, not the whole worked solution.
 - \\boxed{...} is extracted with balanced braces, so \\boxed{\\frac{1}{2}} works.
 - The overlong penalty counts tokens (the caller passes the token count), applies to every response

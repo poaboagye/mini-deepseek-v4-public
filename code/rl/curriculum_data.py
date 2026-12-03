@@ -1,4 +1,4 @@
-"""Tiered RL curriculum built from existing datasets (plan decision 3, REVISED-CLAUDE-CODE-INSTRUCTIONS.md).
+"""Tiered RL curriculum built from existing datasets (plan decision 3, the project plan).
 
 Tiers, easiest first:
   warmup  generated pure arithmetic from rl.curriculum (fallback, used only if 'easy' solves < 10%)

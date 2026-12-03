@@ -1,6 +1,6 @@
 """Prepare FineWeb-Edu for Megatron pretraining: mask PII, decontaminate, hold out 1%, tokenize, write .bin/.idx.
 
-Plan (REVISED-CLAUDE-CODE-INSTRUCTIONS.md, Day 2): about 2.5B tokens of FineWeb-Edu, PII filter, decontamination
+Plan (the project plan, Day 2): about 2.5B tokens of FineWeb-Edu, PII filter, decontamination
 against the held-out test sets (10-gram overlap removal), 1% held out for validation, tokenized into Megatron's
 .bin/.idx format. Lab notebook: "2026-11-25 · Day 2: FineWeb-Edu downloaded, and the tokenizer confirmed".
 

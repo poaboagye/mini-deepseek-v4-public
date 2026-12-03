@@ -7,7 +7,7 @@ expected_answer, with no minimum vote (Toshniwal et al., 2024, arXiv:2410.01560,
 released rows are the solutions that reached it. So the number of rows per question ("votes") is the size of the
 majority out of 32: the teacher's own confidence in the label.
 
-Plan: REVISED-CLAUDE-CODE-INSTRUCTIONS.md, Hour 7.25-7.75 (math SFT data in the <think>/<answer> format, one
+Plan: the project plan, Hour 7.25-7.75 (math SFT data in the <think>/<answer> format, one
 template for SFT, RL and eval). Lab notebook: "2026-11-25 · SFT data".
 
 Question filters, in this order (every drop is counted in manifest.json; examples in audit_examples.json):
