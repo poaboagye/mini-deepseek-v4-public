@@ -2,7 +2,7 @@
 
 Replaces MiniMind's InternLM2-1.8B reward model and its GRPO/CISPO loss with our tested pieces:
   rl.rewards            rule-based reward (answer_mode "last_number": MiniMind was not trained on our <answer> tags)
-  rl.curriculum_data    tiered curriculum from MyModel/data/curriculum/*.jsonl (start on 'warmup' or 'easy')
+  rl.curriculum_data    tiered curriculum from the repository rootdata/curriculum/*.jsonl (start on 'warmup' or 'easy')
   rl.gspo               sequence-level ratio, clip 3e-4 / 4e-4, K3 KL, all-right / all-wrong groups skipped
 Each rollout batch is split into --mini_batches updates, so after the first one the ratio differs from 1 and
 clipping can act. Old log-probs are recomputed with the training forward; the gap to the rollout engine's
@@ -18,7 +18,7 @@ scoring as pi_old and treats the samples as drawn from it; with temperature 1, n
 that holds up to the measured sampler-learner gap, and no importance-sampling correction is applied (step-2 plan,
 E4).
 
-Monitoring (MyModel/pretraining/Metrics-and-Monitoring-Reference.md, Stage 3; helpers in rl/metrics.py):
+Monitoring (the project's metrics reference, Stage 3; its public form is the site's metrics glossary; helpers in rl/metrics.py):
   - first log line: run header (git commit, source hashes, args, policy == reference check, bf16-tie share);
   - each step: rewards, group breakdown, per-mini-batch ratio / clipping / KL / gradient norm, sampler-learner
     mismatch, response lengths, timing, throughput, memory per phase, and threshold alerts;
@@ -36,9 +36,9 @@ logs `checkpointed_forwards` (8 per update), the proof that checkpointing ran. P
 PYTORCH_ALLOC_CONF (PyTorch 2.11 reads both), set by the caller, are recorded in the run header.
 With --steps 0 the script only evaluates --from_weight (twice, at "step 0") and exits.
 
-Run from MyModel/code:
+Run from code/:
   ../.venv/bin/python -u rl/minimind_gspo.py --from_weight full_sft_smoke --steps 20 --tag smoke
-Logs: MyModel/logs/minimind_gspo_<tag>.jsonl (one JSON line per step).
+Logs: logs/minimind_gspo_<tag>.jsonl (one JSON line per step).
 """
 from __future__ import annotations
 

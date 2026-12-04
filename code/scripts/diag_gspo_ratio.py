@@ -10,7 +10,7 @@ should be exactly 1 and the KL exactly 0. This script measures each comparison s
   E  rollout engine's log-probs vs our recompute            -> generation vs training forward
   W  max |parameter difference| between policy and reference
 
-Usage (from MyModel/code):  ../.venv/bin/python -u scripts/diag_gspo_ratio.py --from_weight full_sft
+Usage (from code/):  ../.venv/bin/python -u scripts/diag_gspo_ratio.py --from_weight full_sft
 """
 from __future__ import annotations
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Phase 0, Day 1 setup: recreates, from a fresh clone, the exact environment and inputs every result in
 # lab-notebook.md was produced with, and refuses to finish if anything differs.
-#   1. a venv at MyModel/.venv with the exact packages (code/reproducibility/requirements-lock.txt; PyTorch 2.11.0
+#   1. a venv at .venv with the exact packages (code/reproducibility/requirements-lock.txt; PyTorch 2.11.0
 #      for CUDA 13.0 from the PyTorch index)
-#   2. MiniMind and TorchFeather in MyModel/code/third_party/, checked out at the pinned commits
+#   2. MiniMind and TorchFeather in code//third_party/, checked out at the pinned commits
 #   3. MiniMind's minimal data, from a pinned Hugging Face dataset revision
 #   4. MiniMind's released SFT weights (the GSPO starting point and the distillation teachers), from a pinned revision
 #   5. the training and held-out slices (fixed line ranges of MiniMind's data)
@@ -13,10 +13,10 @@
 # Safe to re-run: finished steps are skipped, and an existing checkout on another commit is refused, not changed.
 # Needs: Linux, Python 3.12 (python3), git, curl, an NVIDIA driver for CUDA 13.0 (only for GPU work), about 10 GB of
 # disk. Steps 1, 3, 4 and 6 download.
-# Usage (from anywhere):  bash MyModel/code/scripts/day1_setup.sh 2>&1 | tee MyModel/logs/day1_setup.log
+# Usage (from anywhere):  bash code//scripts/day1_setup.sh 2>&1 | tee logs/day1_setup.log
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)   # MyModel/
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)   # the repository root
 VENV="$ROOT/.venv"
 REPOS="$ROOT/code/third_party"
 MM="$REPOS/minimind"

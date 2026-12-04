@@ -15,7 +15,7 @@
 #       MoE-teacher distillation arm give bit-identical final weights (scripts/compare_checkpoints.py).
 #       Positive control: the same dense pretraining twice in PyTorch's default mode. If those differ, the test is shown
 #       to detect nondeterminism; if identical, the summary says the test is not sensitive at this length.
-# Usage (from MyModel/code):  bash scripts/gpu_checks.sh
+# Usage (from code/):  bash scripts/gpu_checks.sh
 set -euo pipefail
 source "$(dirname "$0")/run_guard.sh" "$@"
 cd "$(dirname "$0")/.."

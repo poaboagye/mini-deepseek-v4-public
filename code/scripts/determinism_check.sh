@@ -7,7 +7,7 @@
 #   D3. Run 3's config to step 45 with deterministic mode on, twice (evaluation off): the two must be identical. If
 #       deterministic mode stops at a kernel, the script goes on to the analysis.
 #   D4. scripts/analyze_determinism.py, saved in logs/determinism_analysis.txt.
-# Usage (from MyModel/code):  bash scripts/determinism_check.sh
+# Usage (from code/):  bash scripts/determinism_check.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS=../logs

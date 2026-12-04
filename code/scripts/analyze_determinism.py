@@ -16,7 +16,7 @@ Readings:
 Predictions (written before running): D1 lists at least one kernel (moderate confidence); D2 different (moderate);
   D3 identical over 45 steps (moderate), at most 1.3x Run 3's time per step (low).
 
-Usage (from MyModel/code):  python3 scripts/analyze_determinism.py
+Usage (from code/):  python3 scripts/analyze_determinism.py
 """
 from __future__ import annotations
 

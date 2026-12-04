@@ -12,7 +12,7 @@ up to 256 new tokens, fp32 generation, deterministic algorithms on (as the GSPO 
       mini-batch layout: 4 chunks of 4 groups) against the generation forward's log-probs, on every sampled token.
   G3b at the old settings (0.8 / 50 / 0.85): the plain policy at generation against the distribution sampled.
 Prompts: the first 16 warm-up training problems after the trainer's held-out split (seeded, fixed).
-Usage (from MyModel/code, through scripts/step2_checks.sh, which runs it under the run guard).
+Usage (from code/, through scripts/step2_checks.sh, which runs it under the run guard).
   --cpu_smoke: the same code on the CPU with 2 prompts and 12 new tokens, to catch errors before the GPU run;
   its numbers are not the checks and its output goes to the scratch path given, never to logs/.
 """

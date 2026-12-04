@@ -4,7 +4,7 @@
 #   2. Run 3b: Run 3's training config with --seed 1, every held-out answer and the weights saved at each evaluation,
 #      and deterministic mode as the plan sets it (from the 18:59 diagnostic).
 #   3. The analysis fixed before the run (scripts/analyze_run3b.py), saved in logs/run3b_analysis.txt.
-# Usage (from MyModel/code):  bash scripts/run3b.sh
+# Usage (from code/):  bash scripts/run3b.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS=../logs

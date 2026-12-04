@@ -59,7 +59,7 @@ example is asserted to score correct, with the format bonus, under rl.rewards.sc
 examples and of each filter's drops, for manual review; dropped_questions.jsonl lists every dropped question with
 its reason. Lab notebook, build 1: the inspection of its drops is why rules c, d and f read as they do.
 
-Usage (from MyModel/code):
+Usage (from code/):
   python3 scripts/prepare_sft_data.py \\
       --input-dir ../data/sft/openmathinstruct2/469216e3f46f4dacf476b382e192485ea51a143e \\
       --curriculum-dir ../data/curriculum --tokenizer ../data/tokenizer/llama-3.2/tokenizer.json --out-dir ../data/sft

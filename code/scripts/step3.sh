@@ -13,7 +13,7 @@
 # The script refuses to start if any log it would write exists: nothing is overwritten, and no older log can mix in.
 # Do not edit anything under code/ while it runs: every later run would record git_dirty and fail check K3.
 # Start it in tmux or with nohup: closing the terminal ends it. Logs: logs/minimind_gspo_step3_*.
-# Usage (from MyModel/code):  bash scripts/step3.sh ab      then, after its analysis:  bash scripts/step3.sh w
+# Usage (from code/):  bash scripts/step3.sh ab      then, after its analysis:  bash scripts/step3.sh w
 set -euo pipefail
 case "${1:-}" in ab|w) ;; *) echo "usage: bash scripts/step3.sh ab|w"; exit 2 ;; esac
 source "$(dirname "$0")/run_guard.sh" "$@"

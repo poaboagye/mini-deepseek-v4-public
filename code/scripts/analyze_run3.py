@@ -14,7 +14,7 @@ The test, its definitions and the predictions were written before the run, in th
                (3) the 10-step rolling first-mini-batch KL at the end is between 0.3 and 0.5; (4) the truncated
                share over steps 281-300 is below 0.034; (5) no instability rule fires.
 
-Usage (from MyModel/code):  python3 scripts/analyze_run3.py [tag]      (default tag: run3_1e-6)
+Usage (from code/):  python3 scripts/analyze_run3.py [tag]      (default tag: run3_1e-6)
 """
 from __future__ import annotations
 

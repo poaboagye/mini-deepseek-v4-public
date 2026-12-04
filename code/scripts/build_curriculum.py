@@ -1,7 +1,7 @@
 """Build the tiered RL curriculum and the held-out eval sets (plan decision 3) and write them as JSONL.
 
-Usage (from MyModel/code):  ../.venv/bin/python scripts/build_curriculum.py [--out DIR]
-Output: MyModel/data/curriculum/ (or DIR): warmup, easy, medium, hard and the held-out *_test sets as JSONL, and
+Usage (from code/):  ../.venv/bin/python scripts/build_curriculum.py [--out DIR]
+Output: data/curriculum/ (or DIR): warmup, easy, medium, hard and the held-out *_test sets as JSONL, and
 report.json. The datasets are read at the revisions pinned in rl/curriculum_data.py (REVISIONS).
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]  # MyModel/
+ROOT = Path(__file__).resolve().parents[2]  # the repository root
 sys.path.insert(0, str(ROOT / "code"))
 
 from rl.curriculum_data import load_held_out, load_training_tiers, warmup_items  # noqa: E402

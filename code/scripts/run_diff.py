@@ -11,7 +11,7 @@ library and hardware versions. Run tags name logs/minimind_gspo_<tag>.jsonl.
 Runs from before the header existed (Run 2 and earlier, before 2026-11-23 14:04) cannot be compared this way; the
 script says so instead of guessing.
 
-Usage (from MyModel/code):  python3 scripts/run_diff.py TAG_A TAG_B
+Usage (from code/):  python3 scripts/run_diff.py TAG_A TAG_B
 Exit code: 0 if the runs differ only in the tag, 1 if any setting differs, 2 if a run has no header.
 """
 from __future__ import annotations

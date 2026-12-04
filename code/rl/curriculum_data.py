@@ -29,7 +29,7 @@ MATH_SUBJECTS = ("algebra", "counting_and_probability", "geometry", "intermediat
 TIER_ORDER = ("warmup", "easy", "medium", "hard")
 NGRAM = 10
 # Hugging Face dataset revisions (commit ids) our curriculum was built from; a rebuild with these reproduces
-# MyModel/data/curriculum byte for byte (checked against code/reproducibility/inputs.sha256).
+# data/curriculum byte for byte (checked against code/reproducibility/inputs.sha256).
 REVISIONS = {
     "ChilleD/MultiArith": "144d44c3fb87c0b9097ac9593c789e716a282e3e",
     "ChilleD/SVAMP": "5e0bf1e5e7c0e9c4bc39180d224f41f3f801b7ef",

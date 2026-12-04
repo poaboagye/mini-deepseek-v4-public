@@ -7,7 +7,7 @@
 #   The rates 1e-7, 3e-7 and 1e-6 run first; then the analysis says what the rule needs next (a higher rate at the
 #   edge, or a second seed for a close call) until it reports a chosen rate or a stop. At most 4 extra runs.
 # About 12 min per run (60 steps x ~11 s; see the plan). Logs: logs/minimind_gspo_onpolicy_sweep_<lr>_s<seed>.*
-# Usage (from MyModel/code):  bash scripts/onpolicy_sweep.sh
+# Usage (from code/):  bash scripts/onpolicy_sweep.sh
 set -euo pipefail
 source "$(dirname "$0")/run_guard.sh" "$@"
 cd "$(dirname "$0")/.."

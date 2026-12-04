@@ -3,7 +3,7 @@
 The planted checkers are deliberately broken scorers. The audit must call each one what it is, which shows the audit
 can detect the holes it looks for, not only that the real checker passes it.
 
-Run from MyModel/code:  python -m unittest discover -s tests -v
+Run from code/:  python -m unittest discover -s tests -v
 """
 import importlib.util
 import sys

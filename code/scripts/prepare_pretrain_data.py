@@ -15,7 +15,7 @@ Per document, in file and row-group order (deterministic):
   5. Write Megatron indexed datasets with Megatron's own IndexedDatasetBuilder (int32 tokens: vocab 128,256 > 65,535).
 Stops once the training split reaches --max-train-tokens. Writes <out>/manifest.json with every count.
 
-Usage (from MyModel/code):
+Usage (from code/):
   python3 scripts/prepare_pretrain_data.py --input-dir ../data/fineweb-edu/raw/sample/10BT \\
       --tokenizer ../data/tokenizer/llama-3.2/tokenizer.json --heldout-dir ../data/curriculum \\
       --out-dir ../data/pretrain --max-train-tokens 2600000000 --workers 8

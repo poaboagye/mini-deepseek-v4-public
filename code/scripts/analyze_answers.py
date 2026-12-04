@@ -27,7 +27,7 @@ Decision: on the non-ambiguous problems, the format share of the gain since step
 Predictions (written before running, low confidence): (A) step 300 is undetermined; (B) at step 50 the median
   held-out answer is at most 12 tokens (training medians were 9-10 tokens then).
 
-Usage (from MyModel/code):  python3 scripts/analyze_answers.py
+Usage (from code/):  python3 scripts/analyze_answers.py
 """
 from __future__ import annotations
 

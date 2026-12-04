@@ -1,6 +1,6 @@
 """Offline tests for rl.curriculum_data: one schema sample per dataset, cleaning, and tier mixing.
 
-Run from MyModel/code:  ../.venv/bin/python -m unittest discover -s tests -v
+Run from code/:  ../.venv/bin/python -m unittest discover -s tests -v
 """
 import random
 import unittest

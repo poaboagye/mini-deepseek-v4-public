@@ -181,6 +181,8 @@ class TestCurriculumMathAgent(unittest.TestCase):
         logprob_rows = [json.loads(line) for line in lps.read_text().splitlines()]
         self.assertEqual(len(logprob_rows), 2)
         self.assertEqual(len(logprob_rows[0]["logprobs"]), 20)  # one per generated token
+        self.assertEqual(len(logprob_rows[0]["token_ids"]), 20)  # the engine's own ids, one per log-prob
+        self.assertGreater(len(logprob_rows[0]["prompt_ids"]), 0)
         summary = [json.loads(line) for line in steps.read_text().splitlines()]
         self.assertEqual(len(summary), 1)
         self.assertAlmostEqual(summary[0]["solve_rate"], 0.5)

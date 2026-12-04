@@ -16,7 +16,7 @@ answer with our reward, judge passes by correctness, and report pass@1..k (k = e
 estimator), greedy correctness (decision 7: greedy for pass@1) and the greedy answer's length.
 
 Megatron only loads agents on its allowlist; our patch (code/patches/megatron-d6316eb45.patch) registers both
-("rl.megatron_agent:..."), and the pod puts MyModel/code on PYTHONPATH.
+("rl.megatron_agent:..."), and the pod puts code/ on PYTHONPATH.
 Environment: CURRICULUM_DIR (data/curriculum); optionally CURRICULUM_STATE.
 
 The control run (Ideas Backlog row 33, code/rl/control_env.yaml): both agents take prompt_mode "qwen-math" and
@@ -259,8 +259,12 @@ class CurriculumMathAgent(_CorrectnessEvaluation, RewardOnlyAgent):
             step = self.core.steps_recorded + 1
             self._step_rows.append({**asdict(record), "step": step, "question": golden.get("question"),
                                     "response": text})
+            # The engine's own token ids go with its log-probs, so a check against another implementation scores
+            # exactly the tokens the engine scored (re-tokenizing the text can split words differently).
             self._step_logprobs.append({"step": step, "group": record.group, "problem_id": record.problem_id,
-                                        "logprobs": [round(float(x), 4) for x in logprobs]})
+                                        "logprobs": [round(float(x), 4) for x in logprobs],
+                                        "prompt_ids": [int(t) for t in last.token_ids[:last.prompt_length]],
+                                        "token_ids": [int(t) for t in last.token_ids[last.prompt_length:]]})
             summary = self.core.observe_rollout(record)
             if summary is not None:
                 _append_lines(os.environ.get("RL_ROLLOUT_LOG"),

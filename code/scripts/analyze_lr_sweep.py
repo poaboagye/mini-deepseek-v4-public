@@ -9,7 +9,7 @@ P6 (added while the run was going, after reading the Microsoft AI RL-infrastruct
     LR, and the LRs differ by less than 2x. MAI saw the gap grow over thousands of bf16/MXFP8 steps; with fp32 on both
     sides and LR <= 1e-6 for 60 steps there should be nothing for optimization to amplify.
 
-Usage (from MyModel/code):  python3 scripts/analyze_lr_sweep.py 1e-7 3e-7 1e-6
+Usage (from code/):  python3 scripts/analyze_lr_sweep.py 1e-7 3e-7 1e-6
 """
 import csv
 import json

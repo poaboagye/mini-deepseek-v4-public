@@ -13,7 +13,7 @@ Tests three hypotheses for the large change seen after a single update at LR 1e-
 Every learning rate starts from the same weights and the same rollout, so the results are directly comparable
 (if the change is first-order, it scales linearly with the learning rate).
 
-Usage (from MyModel/code):  ../.venv/bin/python -u scripts/diag_single_update.py --from_weight full_sft --lrs 1e-6 1e-7
+Usage (from code/):  ../.venv/bin/python -u scripts/diag_single_update.py --from_weight full_sft --lrs 1e-6 1e-7
 """
 from __future__ import annotations
 

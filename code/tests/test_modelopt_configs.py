@@ -33,6 +33,23 @@ except Exception:  # pragma: no cover  (no checkout, or missing packages)
     AVAILABLE = False
 
 
+
+# pod_setup.sh's env.sh exports settings that change what a launch script builds (MODEL_FAMILY switches to Qwen's
+# shape, for one). These tests check the scripts' own defaults, so they run without those settings and restore them.
+_LAUNCH_ENV = ("MODEL_FAMILY", "MAIN_ROUTER", "TOKENIZER_DIR", "CURRICULUM_DIR", "DATA_CACHE_DIR", "PROJECT_DIR",
+               "QWEN_HF_DIR")
+_SAVED_ENV: dict = {}
+
+
+def setUpModule():
+    for key in _LAUNCH_ENV:
+        if key in os.environ:
+            _SAVED_ENV[key] = os.environ.pop(key)
+
+
+def tearDownModule():
+    os.environ.update(_SAVED_ENV)
+
 def parsed_args(script: str, variant: dict, world: int = 8) -> argparse.Namespace:
     """The arguments a launch script would run with, parsed and validated as its entry point does (CPU only)."""
     entry, nproc, argv = check_flags.script_args(SCRIPTS / script, str(MEGATRON), variant)

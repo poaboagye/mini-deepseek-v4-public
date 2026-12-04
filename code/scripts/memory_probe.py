@@ -36,7 +36,7 @@ error is recorded and ends the probe with exit status 1. The results file is rew
 The savings are the trainer's: --free_grads (gradients set to None right after every optimizer step) and
 --grad_checkpoint, plus PYTORCH_CUDA_ALLOC_CONF from the caller.
 
-Usage (from MyModel/code; on the GPU, with nothing else running):
+Usage (from code/; on the GPU, with nothing else running):
   ../.venv/bin/python -u scripts/memory_probe.py --use_moe 1 --free_grads --grad_checkpoint --out ../logs/x.json
 """
 from __future__ import annotations

@@ -11,7 +11,7 @@
 # The reference model: Megatron loads --pretrained-checkpoint (the SFT checkpoint) at start and keeps those weights
 # as pi_ref for the whole run, also after a restart (training.py L4672-4705).
 set -euo pipefail
-: "${SFT_CKPT:?}" "${CURRICULUM_DIR:?}" "${GSPO_LR:?decision 6: the rate chosen by the calibration (spec section 3.13)}"
+: "${SFT_CKPT:?}" "${CURRICULUM_DIR:?}" "${GSPO_LR:?the learning rate, 1e-6 in our runs (see the RL guide)}"
 source "$(dirname "$0")/common.sh"
 source "$(dirname "$0")/rl_common.sh"
 export CURRICULUM_STATE="${CURRICULUM_STATE:-$RUN_DIR/curriculum_state.json}"
@@ -53,6 +53,11 @@ RL=("${RL_COMMON[@]}" --langrl-env-config "${RL_ENV_CONFIG:-$CODE_DIR/rl/curricu
 
 # The tested optimizer at the calibrated rate, constant after a 5-update warm-up (spec 3.13). Long enough for the
 # window; the time cap ends the run.
+# The learning rate warms up over 5 updates, and Megatron refuses a run that ends inside its warm-up.
+if [ -n "${GSPO_SAMPLES:-}" ] && [ "$GSPO_SAMPLES" -le $(( 5 * GLOBAL_BATCH )) ]; then
+    echo "gspo.sh: GSPO_SAMPLES=$GSPO_SAMPLES ends inside the 5-update warm-up; use at least $(( 6 * GLOBAL_BATCH ))" >&2
+    exit 2
+fi
 GSPO_OPT=(--use-distributed-optimizer --overlap-grad-reduce --overlap-param-gather
           --micro-batch-size 1 --global-batch-size "$GLOBAL_BATCH" --train-samples "${GSPO_SAMPLES:-512000}"
           --optimizer adam --adam-beta1 0.9 --adam-beta2 0.95 --adam-eps 1e-8 --clip-grad 1 --weight-decay 0.1

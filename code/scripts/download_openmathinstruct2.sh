@@ -6,7 +6,7 @@
 # Dataset: nvidia/OpenMathInstruct-2, CC BY 4.0, generated with Llama-3.1-405B-Instruct
 # (Toshniwal et al., 2024, arXiv:2410.01560).
 #
-# Usage (from MyModel/):  bash code/scripts/download_openmathinstruct2.sh
+# Usage (from the repository root/):  bash code/scripts/download_openmathinstruct2.sh
 set -euo pipefail
 
 REV=469216e3f46f4dacf476b382e192485ea51a143e   # the dataset's head commit on 2026-11-25 (last change 2024-11-25)

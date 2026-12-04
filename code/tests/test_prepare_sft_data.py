@@ -3,7 +3,7 @@ format under our own reward function, the contamination rules, and an end-to-end
 with one planted case for every question filter.
 
 Needs pyarrow and tokenizers (no GPU; the end-to-end run switches the embedding check off).
-Run from MyModel/code:  python -m unittest discover -s tests -v
+Run from code/:  python -m unittest discover -s tests -v
 """
 import json
 import sys

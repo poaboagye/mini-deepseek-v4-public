@@ -1,6 +1,6 @@
 """Run 2b: Run 2 (learning-rate sweep) re-run with full monitoring. Analysis against predictions written before the run.
 
-Usage (from MyModel/code):
+Usage (from code/):
   python3 scripts/analyze_run2b.py neutrality <tag>          compare <tag> with Run 2's lr_sweep_1e-6; exit 0 = identical
   python3 scripts/analyze_run2b.py aa <tagA> <tagB>          after a failed neutrality check (see N1); exit 0 = proceed
   python3 scripts/analyze_run2b.py sweep 1e-7 3e-7 1e-6      full analysis of lr_sweep2b_<lr> (and N1 against Run 2)

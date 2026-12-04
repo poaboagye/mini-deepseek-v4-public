@@ -14,7 +14,7 @@
 #   4. Pretraining slice, dense then MoE, identical micro-batching; 5. SFT slice, dense then MoE, identical micro-batching.
 #   6. Held-out evaluation (scripts/eval_heldout.py), then the analysis (scripts/analyze_moe_distill.py).
 # Every MiniMind trainer runs unmodified under scripts/run_deterministic.py (PyTorch deterministic mode).
-# Usage (from MyModel/code):  bash scripts/moe_distill.sh
+# Usage (from code/):  bash scripts/moe_distill.sh
 set -euo pipefail
 # Blocks sleep, refuses a busy GPU or uncommitted code/notebook, records start/end/suspend, exports RUN_ID.
 source "$(dirname "$0")/run_guard.sh" "$@"

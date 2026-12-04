@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # pod_setup.sh: prepare a GPU machine for the run (spec section 12), failing fast on anything that would waste
-# time. Run once per pod, from the repository's MyModel/ directory, after `hf auth login` (a READ token) and
+# time. Run once per pod, from the repository root, after `hf auth login` (a READ token) and
 # `wandb login` (both by hand; no key ever goes into a file of this repository).
 #
 #   HF_DATASET=<hf-user>/mini-deepseek-v4-data WORKDIR=/workspace EXPECT_GPUS=8 bash code/scripts/pod_setup.sh
@@ -44,7 +44,7 @@ MIN_FREE_GB=${MIN_FREE_GB:-1000}         # spec 1.4 and 12: ~7 full checkpoints 
                                          # rest; the rehearsal: 60 (checked after the 10.6 GB data pull). On the pod
                                          # /workspace is a network filesystem whose df shows the whole cluster, so the
                                          # real limit is the volume size chosen when the pod is created (1,200 GB).
-REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"   # MyModel/
+REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"   # the repository root
 
 MEGATRON_COMMIT=d6316eb45bf1bfbb6f1f848c0b56e55166564d80
 GIST_URL=https://gist.github.com/nmntz/5de952d686f66d7bce5bce8cba9d7139.git
@@ -223,7 +223,7 @@ git -C "$GIST_DIR" checkout -q --detach "$GIST_COMMIT"
 
 DATA_ROOT="$WORKDIR/data"
 if [ "$CONTROL_ONLY" = 1 ]; then
-say "== 6-7b. Skipped (CONTROL_ONLY=1): the control run builds its data and tokenizer itself (RUNBOOK part C)"
+say "== 6-7b. Skipped (CONTROL_ONLY=1): the control run builds its data and tokenizer itself (the control-run guide, step C2)"
 else
 say "== 6. Data from $HF_DATASET, checked"
 hf download "$HF_DATASET" --repo-type dataset --local-dir "$DATA_ROOT" ${HF_DATASET_REV:+--revision "$HF_DATASET_REV"} \
@@ -298,7 +298,7 @@ export CURRICULUM_DIR="$DATA_RUN/curriculum" WANDB_PROJECT=\${WANDB_PROJECT:-min
 # One dataset-index cache for every run: Megatron keys it by the dataset settings, so runs share it safely.
 export DATA_CACHE_DIR="$CACHE_RUN"
 EOF
-if [ "$CONTROL_ONLY" = 1 ]; then  # the control run's folders (RUNBOOK part C); every launch is the Qwen model's
+if [ "$CONTROL_ONLY" = 1 ]; then  # the control run's folders (the control-run guide, step C2); every launch is the Qwen model's
     cat >> "$WORKDIR/env.sh" <<EOF
 export MODEL_FAMILY=qwen2p5_math_1p5b TOKENIZER_DIR="$WORKDIR/qwen/tokenizer" QWEN_HF_DIR="$WORKDIR/qwen/hf"
 export CURRICULUM_DIR="$DATA_ROOT/control" DATA_DIR="$DATA_ROOT/control"

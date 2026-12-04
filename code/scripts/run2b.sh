@@ -5,7 +5,7 @@
 #      different = the GPU backward pass is not deterministic (continue if step 1 still matches Run 2).
 #   2. The sweep: 1e-7, 3e-7, 1e-6, 60 steps each, same config and seed as Run 2.
 #   3. Analysis against the predictions in scripts/analyze_run2b.py (written before this run).
-# Usage (from MyModel/code):  bash scripts/run2b.sh        (~35 min on the laptop RTX 3060)
+# Usage (from code/):  bash scripts/run2b.sh        (~35 min on the laptop RTX 3060)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS=../logs

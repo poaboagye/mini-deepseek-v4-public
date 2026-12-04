@@ -21,7 +21,7 @@ Rule:
 Predictions: S1 1e-6 is too fast through C > 0.30; S2 the rule picks 3e-7; S3 at 1e-6, L < 20 within the 60 steps;
   S4 no step of any run has the sampler-learner mismatch alert.
 
-Usage (from MyModel/code; python3 is enough):
+Usage (from code/; python3 is enough):
   python3 scripts/analyze_onpolicy_sweep.py            report, decision and predictions
   python3 scripts/analyze_onpolicy_sweep.py --decide   last line: "DECISION RUN <lr> <seed>", "DECISION CHOSEN <lr>"
                                                         or "DECISION STOP <reason>" (read by onpolicy_sweep.sh)

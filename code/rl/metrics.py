@@ -1,4 +1,4 @@
-"""Monitoring metrics for the GSPO trainer (MyModel/pretraining/Metrics-and-Monitoring-Reference.md, Stage 3).
+"""Monitoring metrics for the GSPO trainer (the project's metrics reference, Stage 3; its public form is the site's metrics glossary).
 
 Every function reads tensors the trainer already has and draws no random numbers, so logging a metric cannot change
 the training trajectory. scripts/analyze_run2b.py checks this by re-running Run 2's configuration with the metrics on

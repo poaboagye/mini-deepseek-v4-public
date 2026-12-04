@@ -1,4 +1,4 @@
-"""Unit tests for rl.metrics (needs PyTorch; run with MyModel/.venv/bin/python from MyModel/code).
+"""Unit tests for rl.metrics (needs PyTorch; run with .venv/bin/python from code/).
 
 Run:  ../.venv/bin/python -m unittest discover -s tests -v
 """

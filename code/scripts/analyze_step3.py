@@ -29,7 +29,7 @@ Claims: arm A "raised held-out final-answer accuracy" only if all 3 seeds pass a
   lower end above 0) in all 3 W seeds, each run valid, and the arm did not stop.
 Caveats printed with the report (CAVEATS below).
 
-Usage (from MyModel/code; python3 is enough):
+Usage (from code/; python3 is enough):
   python3 scripts/analyze_step3.py [--out FILE]          report; JSON to FILE (default logs/step3_analysis.json)
   python3 scripts/analyze_step3.py --w_condition         exit 0 if arm W may run, 3 if not (any other code: error)
   python3 scripts/analyze_step3.py --stop_check ARM SEED exit 0 to go on with the arm, 3 to stop it (other: error)

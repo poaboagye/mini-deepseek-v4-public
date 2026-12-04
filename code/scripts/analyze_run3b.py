@@ -22,7 +22,7 @@ fixed in the lab notebook entry "Plan for Run 3b" before the run, and are repeat
               mixed-group length gap; the entropy proxy; answers per group; answers with no number or at the cap; KL;
               probe drift; alerts; time; memory.
 
-Usage (from MyModel/code):  python3 scripts/analyze_run3b.py [tag]      (default tag: run3b_1e-6)
+Usage (from code/):  python3 scripts/analyze_run3b.py [tag]      (default tag: run3b_1e-6)
 """
 from __future__ import annotations
 

@@ -28,8 +28,8 @@ sha256 of the data and of every weight file. The script refuses to fall back to 
   --model NAME=HxL[moe]:resume:PATH     the 'model' entry of a MiniMind resume checkpoint (fp32)
   --pair TEACHER:STUDENT                KL(teacher || student)
   --compare A:B                         CE of A minus B, paired over sequences (10,000 resamples, seed 0)
-Paths for weights and data are relative to code/third_party/minimind/; --out is relative to MyModel/.
-Run from MyModel/code:  ../.venv/bin/python scripts/eval_heldout.py ...
+Paths for weights and data are relative to code/third_party/minimind/; --out is relative to the repository root.
+Run from code/:  ../.venv/bin/python scripts/eval_heldout.py ...
 """
 from __future__ import annotations
 

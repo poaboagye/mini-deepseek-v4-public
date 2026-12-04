@@ -45,7 +45,7 @@ level 2's PCIe bandwidth and GPU memory tests; level 3's memory-bandwidth, targe
 and its 3-minute diagnostic (the burn is a 20-second bf16 cousin of it); level 4's memtest and pulse test; NVLink
 error counters and bandwidth (nccl-tests' alltoall_perf measures the bandwidth, RUNBOOK).
 
-Usage (on the pod, from MyModel/):
+Usage (on the pod, from the repository root/):
   python -I code/scripts/gpu_health_check.py --expect 8 --out /workspace/runs/gpu_health.json   # must exit 0
   python -I code/scripts/gpu_health_check.py --skip-burn      # the nvidia-smi checks only; torch is not imported
   python -I code/scripts/gpu_health_check.py --expect 1       # the 1-GPU rehearsal (NVLink skipped: no peers)

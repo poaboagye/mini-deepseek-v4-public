@@ -1,6 +1,6 @@
 """Check the converted Qwen model token by token: the log-probabilities Megatron's engine gave the tokens it sampled
 (eval.sh's RL_ROLLOUT_LOGPROBS, rollout_logprobs.jsonl) against Hugging Face's log-probabilities of the same tokens in
-the same context (teacher forcing). The control run, Ideas Backlog row 33; RUNBOOK part C, C7.
+the same context (teacher forcing). The control run's step C7 (guide: control run).
 
 Why this check: comparing greedy text (qwen_greedy_parity.py) fails on a base model whose greedy answers often start
 at a near-tie, where bf16 rounding in Transformer Engine's kernels and Hugging Face's picks different tokens (11 of
@@ -10,6 +10,10 @@ tokens measure the two models' agreement directly: bf16 differences are hundredt
 
 Thresholds (fixed before the first run): PASS when the mean |difference| per token is at most 0.05 nats and at most
 1% of tokens differ by more than 0.5.
+
+Which tokens: the engine's own prompt and answer ids when the log-prob file has them (`prompt_ids`, `token_ids`).
+Older files hold only the text; the answer is then re-tokenized, and an answer that re-tokenizes to the same count
+of different ids is compared token for token against the wrong tokens (rare, but enough to fail the 1% limit).
 
 Usage: python qwen_logprob_parity.py HF_DIR TOKENIZER_DIR ROLLOUTS ROLLOUT_LOGPROBS [--n 64] [--out parity.json]
   ROLLOUTS and ROLLOUT_LOGPROBS: the same run's rollouts.jsonl and rollout_logprobs.jsonl (written in the same
@@ -91,11 +95,18 @@ def main(argv: list[str] | None = None) -> int:
     for row, lp in zip(rows, lps):
         if (row["step"], row["group"], row["problem_id"]) != (lp["step"], lp["group"], lp["problem_id"]):
             raise ValueError("rollouts and log-probs are not in the same order")
-        generated = align(tok(row["response"], add_special_tokens=False).input_ids, lp["logprobs"], tok.eos_token_id)
-        if generated is None:
-            skipped += 1
-            continue
-        prompt_ids = tok(prompt_for(row["question"], "qwen-math")).input_ids
+        if "token_ids" in lp and "prompt_ids" in lp:        # the engine's own ids: exact
+            prompt_ids, generated = lp["prompt_ids"], lp["token_ids"]
+            if len(generated) != len(lp["logprobs"]):
+                skipped += 1
+                continue
+        else:                                               # an older file: re-tokenize the text
+            generated = align(tok(row["response"], add_special_tokens=False).input_ids, lp["logprobs"],
+                              tok.eos_token_id)
+            if generated is None:
+                skipped += 1
+                continue
+            prompt_ids = tok(prompt_for(row["question"], "qwen-math")).input_ids
         pairs.append((lp["logprobs"], hugging_face_logprobs(model, prompt_ids, generated)))
         if len(pairs) == args.n:
             break

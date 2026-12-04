@@ -25,7 +25,7 @@ mutant is listed with examples for reading by hand before it is called a hole.
 
 Predictions: lab notebook entry "2026-11-25 · Plan: row 1, the checker audit", written before the full run.
 
-Usage (from MyModel/code):
+Usage (from code/):
   python3 scripts/audit_checker.py --curriculum ../data/curriculum --out ../logs/checker_audit_20261125
 """
 from __future__ import annotations

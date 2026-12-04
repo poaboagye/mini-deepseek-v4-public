@@ -8,7 +8,7 @@
 #   4. The weights saved at the step-50 evaluation must equal the final save.
 #   5. Answer analysis (scripts/analyze_answers.py), saved in logs/run3_answers_analysis.txt.
 # Any failed check stops the script.
-# Usage (from MyModel/code):  bash scripts/run3_answers.sh
+# Usage (from code/):  bash scripts/run3_answers.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS=../logs

@@ -12,7 +12,7 @@
 # A run that fails is recorded in logs/item13_failed.txt and the batch goes on; the analysis reports missing data.
 # Refuses to start if any file it would write exists. Do not edit code/ while it runs (later runs would be dirty).
 # Start it in tmux or with nohup: closing the terminal ends it.
-# Usage (from MyModel/code):  bash scripts/item13_checks.sh
+# Usage (from code/):  bash scripts/item13_checks.sh
 set -euo pipefail
 source "$(dirname "$0")/run_guard.sh" "$@"
 cd "$(dirname "$0")/.."

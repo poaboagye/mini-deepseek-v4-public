@@ -46,7 +46,7 @@ index e2f520915..b96c1d46e 100644
      "AIMEAgent": "examples.rl.environments.math.aime_agent:AIMEAgent",
      "NemoGymAgent": "nemogym2mrl.nemo_gym_agent:NemoGymAgent",
      "AceMathAgent": "environments.acemath_agent:AceMathAgent",
-+    # The mini DeepSeek V4 run's arithmetic curriculum (MyModel/code/rl/megatron_agent.py; MyModel/code on PYTHONPATH).
++    # The mini DeepSeek V4 run's arithmetic curriculum (code//rl/megatron_agent.py; code/ on PYTHONPATH).
 +    "CurriculumMathAgent": "rl.megatron_agent:CurriculumMathAgent",
 +    "HeldOutTestAgent": "rl.megatron_agent:HeldOutTestAgent",
  }

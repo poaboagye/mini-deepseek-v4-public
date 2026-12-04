@@ -1,6 +1,6 @@
 """Unit tests for rl.rewards and rl.curriculum (standard library only).
 
-Run from MyModel/code:  python -m unittest discover -s tests -v
+Run from code/:  python -m unittest discover -s tests -v
 """
 import random
 import unittest

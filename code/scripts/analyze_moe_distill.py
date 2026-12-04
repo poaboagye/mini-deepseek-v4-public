@@ -28,7 +28,7 @@ Predictions (written before running):
   P6 Saving a student in fp16 changes its held-out cross-entropy by less than 0.001 nats/token (first seed, each arm).
   P7 For every seed and each teacher, the teacher's KL to its own student is below its KL to the no-teacher student.
 
-Usage (from MyModel/code):  python3 scripts/analyze_moe_distill.py
+Usage (from code/):  python3 scripts/analyze_moe_distill.py
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # sha256 of every external input and derived data file our results depend on (checked by code/scripts/day1_setup.sh).
-# Check from MyModel/:  sha256sum -c code/reproducibility/inputs.sha256
+# Check from the repository root/:  sha256sum -c code/reproducibility/inputs.sha256
 6dd6716c84ab36897bdbfc7f88e04f4441c48c1ab7ecee88ce0b0e7d4685560c  code/third_party/minimind/dataset/pretrain_t2t_mini.jsonl
 abb1e76b2056e14728beb78db96b7b3c491a0bef1ed3e34a9b381b28f29fa518  code/third_party/minimind/dataset/sft_t2t_mini.jsonl
 8c6634db971fa34b0217f7db4f7c30684f57d20bbb771eb717f1b5aeacb089ba  code/third_party/minimind/dataset/rlaif.jsonl

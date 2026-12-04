@@ -5,7 +5,7 @@
 #   2. Run 3: 1e-6, 300 steps, evaluation every 50 steps on 200 held-out problems x 8 samples (fixed seed; step 0
 #      evaluated twice as a seed check), final weights saved in fp32.
 #   3. Analysis against the predictions written before the run (scripts/analyze_run3.py).
-# Usage (from MyModel/code):  bash scripts/run3.sh        (~75 min on the laptop RTX 3060)
+# Usage (from code/):  bash scripts/run3.sh        (~75 min on the laptop RTX 3060)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOGS=../logs

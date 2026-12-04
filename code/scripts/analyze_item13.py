@@ -32,7 +32,7 @@ within 5% with the trainer's own in step 3. That covers the full-length rollout,
 mini-batch has 8 or 16 answers (steps whose longest answer reached the cap). Otherwise the table decides nothing.
 A prediction is graded only when the checks it rests on passed. Otherwise it is n/a.
 
-Usage (from MyModel/code):  python3 scripts/analyze_item13.py [--out ../logs/item13_analysis.json]
+Usage (from code/):  python3 scripts/analyze_item13.py [--out ../logs/item13_analysis.json]
 """
 from __future__ import annotations
 

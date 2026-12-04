@@ -18,7 +18,7 @@ person to judge a stratified sample of answers without knowing which checkpoint 
            95% intervals, resampling within each class, 10,000 resamples, seed 0).
 Limits: answers at step 300 share a recognisable style, so the checkpoint is only partly hidden; one labeller.
 
-Usage (from MyModel/code; python3 is enough, no GPU):
+Usage (from code/; python3 is enough, no GPU):
   python3 scripts/blind_audit.py sample [--tag run3b_1e-6]
   python3 scripts/blind_audit.py label  [--tag run3b_1e-6]
   python3 scripts/blind_audit.py score  [--tag run3b_1e-6]

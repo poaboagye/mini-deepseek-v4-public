@@ -2,7 +2,7 @@
 synthetic dataset whose output is read back with Megatron's own IndexedDataset reader.
 
 Needs pyarrow, tokenizers, torch and the Megatron-LM clone in code/third_party (no GPU).
-Run from MyModel/code:  python -m unittest discover -s tests -v
+Run from code/:  python -m unittest discover -s tests -v
 """
 import json
 import sys

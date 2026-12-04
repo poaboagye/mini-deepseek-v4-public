@@ -6,7 +6,7 @@
 #   held-out text: dataset/slices/sft_heldout_2k.jsonl (as in step 1)
 #   training text: the first 2,000 conversations of dataset/slices/sft_20k.jsonl, which every student trained on
 # Same max length (340), fixed SFT form and fp32 logits as step 1. No training; weights are only read.
-# Usage (from MyModel/code):  bash scripts/p7_kl_check.sh
+# Usage (from code/):  bash scripts/p7_kl_check.sh
 set -euo pipefail
 source "$(dirname "$0")/run_guard.sh" "$@"
 cd "$(dirname "$0")/.."
