@@ -51,33 +51,51 @@ RELATION = re.compile(r"[=<>≤≥]|\\[lg]eq?\b")   # =, <, >, ≤, ≥, \le, \l
 # A word: three or more letters in a row, or a common two-letter word. Two letters such as "xy" or "ab" are
 # usually a product of variables.
 WORD = re.compile(r"[A-Za-z]{3,}|\b(?:am|an|as|at|be|by|do|go|he|if|in|is|it|me|my|no|of|on|or|so|to|up|us|we)\b", re.I)
-LOOP_MIN_SPAN, LOOP_MAX_PERIOD, LOOP_MIN_REPEATS, LOOP_CHECK_EVERY = 240, 400, 4, 64
+# A short request in front of a bare expression: "solve 10 + 1", "what's 7*8", "simplify x^2 + 2x + 1".
+LEAD = re.compile(r"(?:please\s+)?(what\s+is|what's|whats|how\s+much\s+is|solve|calculate|compute|evaluate|simplify|"
+                  r"find)\b[\s:,]*", re.I)
+LOOP_MIN_SPAN, LOOP_MAX_PERIOD, LOOP_MIN_REPEATS, LOOP_CHECK_EVERY = 240, 1500, 4, 64
 
 
 def as_question(question: str) -> str:
-    """A bare expression or equation as a question. The model was trained on problems written as sentences.
-    - Numbers only ("1 + 1") become "What is $1 + 1$?". Given the bare expression it sometimes invented a different
-      problem (1 + 1 gave 5050, 2 + 2 gave 6); asked "What is ...?" it got all 8 of a small test set right (2026-12-10).
+    """A bare expression or equation as a question, in the form the model was trained on: a sentence, with the math
+    in LaTeX between dollar signs.
+    - Numbers only ("1 + 1", "solve 10 + 1", "what's 7*8") become "What is $1 + 1$?". Given the bare expression it
+      sometimes invented a different problem (1 + 1 gave 5050, 2 + 2 gave 6); asked "What is ...?" it got all 8 of a
+      small test set right (2026-12-10). "solve 10 + 1" gave 100, "calculate 10 + 1" 20 and "what is 10 + 1" 15;
+      "What is $10 + 1$?" gave 11 (2026-12-11).
     - An equation or inequality with no words ("10x^3 = 10", "ab = 12") becomes "Solve $10x^3 = 10$.". Given the bare
       equation, greedy decoding copied it and then repeated one token up to the cap; asked "Solve ..." it answered
       x = 1, and four other phrasings with a verb did too (2026-12-11). "ab = 12" and "10xy^3 = 10" looped the same way.
-    Anything with a word in it (see WORD; sqrt, frac, \\le and other math names do not count) is left alone."""
-    core = question.strip().rstrip("?= ").strip().strip("$").strip().rstrip("?= ").strip()  # "1+1=", "2 + 2 = ?"
-    if len(core) > 200 or "?" in core or "$" in core or not re.search(r"\d", core):
+    - After "simplify", an expression becomes "Simplify $...$.".
+    A short request in front of the math ("solve", "calculate", "what is", ...; see LEAD) is replaced; anything else
+    with a word in it (see WORD; sqrt, frac, \\le and other math names do not count) is left alone."""
+    text, verb = question.strip(), ""
+    lead = LEAD.match(text)
+    if lead:
+        verb, text = lead.group(1).lower(), text[lead.end():]
+    core = text.strip().rstrip("?=. ").strip().strip("$").strip().rstrip("?=. ").strip()  # "1+1=", "2 + 2 = ?"
+    if not core or len(core) > 200 or "?" in core or "$" in core or not re.search(r"\d", core):
         return question
     letters = MATH_WORDS.sub("", core)
+    if WORD.search(re.sub(r"\\[A-Za-z]+", "", letters)):   # (LaTeX commands such as \le or \alpha are not words)
+        return question
+    if verb == "simplify":
+        return f"Simplify ${core}$."
     if not re.search(r"[A-Za-z]", letters):
         return f"What is ${core}$?"
-    if not WORD.search(re.sub(r"\\[A-Za-z]+", "", letters)) and RELATION.search(core):
-        return f"Solve ${core}$."   # (LaTeX commands such as \le or \alpha are not words)
+    if RELATION.search(core):
+        return f"Solve ${core}$."
     return question
 
 
 def loop_start(text: str) -> tuple[int, int]:
     """Where a repetition loop at the end of `text` starts, and its period in characters; (-1, 0) if there is none.
-    A loop is one chunk of 1 to 400 characters repeated back to back over at least the last max(240, 4 x its length)
+    A loop is one chunk of 1 to 1,500 characters repeated back to back over at least the last max(240, 4 x its length)
     characters. Run every 64 new characters over the served model's 500 greedy MATH-500 answers (2026-12-11), it
-    flagged 4, all graded wrong, and no correct answer; over the 500 of the rejected INT8-cache setup, 20, all wrong."""
+    flags 7, all graded wrong, and no correct answer. Over the 500 of the rejected INT8-cache setup it flags 34, one of
+    them correct: a 474-character block repeated 6.8 times before that model broke out. The ceiling was 400 until
+    "how is 10 + 1 = 56" repeated a 555-character paragraph to the token cap."""
     n = len(text)
     for p in range(1, min(LOOP_MAX_PERIOD, n // LOOP_MIN_REPEATS) + 1):
         if text[n - 1] != text[n - 1 - p]:
@@ -215,8 +233,8 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
                 if looped is not None:
                     print(f"stopped a repetition loop (period {period} characters) after {len(text):,} characters",
                           file=sys.stderr, flush=True)
-                    stop = {"error": "the model got stuck repeating itself, so the answer was stopped. Writing the "
-                                     "problem as a full sentence often helps", "text": looped}
+                    stop = {"error": "the model got stuck repeating itself, so the answer was stopped. Rewording "
+                                     "the question often helps", "text": looped}
                     yield f"data: {json.dumps(stop)}\n\n"
                     return
                 done = {"done": True, "tokens": tokens, "seconds": round(time.time() - started, 1),

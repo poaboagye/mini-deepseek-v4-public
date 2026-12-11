@@ -32,8 +32,20 @@ class AsQuestion(unittest.TestCase):
         self.assertEqual(serve.as_question("ab = 12"), "Solve $ab = 12$.")          # also looped as typed
         self.assertEqual(serve.as_question("10xy^3 = 10"), "Solve $10xy^3 = 10$.")  # also looped as typed
 
+    def test_short_requests_before_the_math(self):
+        # As typed, greedy (2026-12-11): "solve 10 + 1" gave 100, "what is 10 + 1" 15, "how much is 12/4" 6.
+        self.assertEqual(serve.as_question("solve 10 + 1"), "What is $10 + 1$?")
+        self.assertEqual(serve.as_question("what is 10 + 1"), "What is $10 + 1$?")
+        self.assertEqual(serve.as_question("What is 1 + 1?"), "What is $1 + 1$?")
+        self.assertEqual(serve.as_question("how much is 12/4"), "What is $12/4$?")
+        self.assertEqual(serve.as_question("please compute 3 + 4 * 2"), "What is $3 + 4 * 2$?")
+        self.assertEqual(serve.as_question("Solve 10x^3 = 10"), "Solve $10x^3 = 10$.")
+        self.assertEqual(serve.as_question("simplify x^2 + 2x + 1"), "Simplify $x^2 + 2x + 1$.")
+
     def test_left_alone(self):
-        for q in ["Solve 10x^3 = 10", "What is 1 + 1?", "How many positive divisors does $6!$ have?",
+        for q in ["How many positive divisors does $6!$ have?", "how is 10 + 1 = 56",
+                  "Calculate the area of a circle of radius 2", "Find all x such that x^2 = 4",
+                  "Solve for $x$: $10x^3 = 10$.",
                   "x^2 + 2x + 1",                 # no relation: the model already answers this well
                   "\\left(x + 1\\right)^2",       # \left is not \le
                   "x = 3 or x = 4", "if 2x = 6",  # common two-letter words
@@ -66,6 +78,19 @@ class LoopStart(unittest.TestCase):
         self.assertEqual(period, len(unit))
         self.assertLessEqual(start, len(head))
         self.assertEqual(serve.loop_start(head + unit * 3), (-1, 0))
+
+    def test_a_repeated_paragraph(self):
+        # "how is 10 + 1 = 56" (2026-12-11) repeated a 555-character paragraph to the token cap; the ceiling was 400.
+        unit = ("This doesn't match 56, so let's try another interpretation. If we interpret the problem as a base-8 "
+                "number system where the digits are concatenated and then converted to base-10, we can see that:\n\n"
+                "In base-8, the number 10 is equivalent to \\(1 \\times 8^1 + 0 \\times 8^0 = 8_{10}\\).\n"
+                "Adding 1 in base-8 gives us \\(8_{10} + 1_{10} = 9_{10}\\).\nHowever, if we interpret the problem "
+                "as a base-8 number system where the digits are concatenated and then converted to base-10, we get "
+                "\\(10_8 + 1_8 = 11_8\\), which is \\(1 \\times 8^1 + 1 \\times 8^0 = 9_{10}\\).\n\n")
+        self.assertGreater(len(unit), 400)
+        start, period = serve.loop_start("Let's break down the problem step by step.\n\n" + unit * 5)
+        self.assertEqual(period, len(unit))
+        self.assertEqual(serve.loop_start("Let's break down the problem step by step.\n\n" + unit * 3), (-1, 0))
 
     def test_normal_answers_are_not_loops(self):
         answers = [

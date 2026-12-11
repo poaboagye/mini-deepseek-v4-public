@@ -32,9 +32,9 @@ bash demo/run_demo.sh        # the first run downloads the model (about 3.1 GB)
 - **Bare inputs as questions.** The model was trained on problems written as sentences. "1 + 1" is sent as
   "What is $1 + 1$?", and an equation with no words, such as "10x^3 = 10", as "Solve $10x^3 = 10$.". Typed bare,
   that equation made the model copy it and then repeat one token until the cap.
-- **A loop guard.** An answer that ends in one chunk of text repeated back to back (over at least 240 characters, and
-  at least 4 copies) is stopped, and vLLM drops the request. Over the served model's 500 greedy MATH-500 answers it
-  flags 4, all wrong, and no correct one. vLLM's own `repetition_detection` was measured too and not used: it counts
+- **A loop guard.** An answer that ends in one chunk of up to 1,500 characters repeated back to back (over at least
+  240 characters, and at least 4 copies) is stopped, and vLLM drops the request. Over the served model's 500 greedy
+  MATH-500 answers it flags 7, all wrong, and no correct one. vLLM's own `repetition_detection` was measured too and not used: it counts
   repeats of tokens, and since Qwen writes each digit as its own token, numbers such as 10000 trip it (33 correct
   answers flagged at `min_count` 4).
 - **Limits.** Questions up to 2,000 characters; 32 answers at once and 64 waiting; one question at a time per
