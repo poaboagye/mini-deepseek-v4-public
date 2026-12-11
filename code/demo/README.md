@@ -43,6 +43,11 @@ bash demo/run_demo.sh        # the first run downloads the model (about 3.1 GB)
 - **Limits.** Questions up to 2,000 characters; 32 answers at once and 64 waiting; one question at a time per
   visitor and 10 a minute. A visitor who leaves cancels their answer. No questions are stored and there is no access
   log.
+- **Usage totals (optional).** With `--usage-file FILE`, the front door keeps daily totals of public use: visitors,
+  people who asked, and questions with what became of them (answered, stopped for looping, turned away, invalid,
+  failed). It writes no addresses and no questions. Within a day a visitor is recognized by a keyed hash whose key is
+  random, changes every day and is never saved. Only requests from the public page count (their `Origin` is an
+  `--allow-origin`), so tests and load runs are left out. `python serve.py --show-usage FILE` prints the table.
 
 ## The vLLM settings, measured on a 6 GB laptop GPU (RTX 3060)
 

@@ -8,7 +8,7 @@ of it, on 127.0.0.1 only, and does what a public page needs:
 - an answer that gets stuck repeating itself is stopped (see loop_start), instead of running to the token cap;
 - limits: questions up to 2,000 characters, answers up to 2,048 tokens, at most 32 answers at once and 64 waiting,
   one question at a time per visitor and at most 10 a minute; a visitor who leaves cancels their answer;
-- no questions stored and no access log.
+- no questions stored and no access log; with --usage-file, only daily totals of visits and questions (see Usage).
 
 Endpoints:
   GET  /             the demo page (web/index.html)
@@ -20,14 +20,19 @@ Endpoints:
                      itself ends with {"error": "...", "text": the answer up to the repetition, plus one copy}
 
 Usage: python serve.py [--backend http://127.0.0.1:8000] [--served-name control] [--tokenizer DIR_OR_REPO]
-                       [--port 8188] [--allow-origin URL ...]
+                       [--port 8188] [--allow-origin URL ...] [--usage-file FILE]
+       python serve.py --show-usage FILE     (print the daily totals and exit)
 Needs fastapi, uvicorn, httpx and transformers (all installed with vLLM).
 """
 # No `from __future__ import annotations` here: FastAPI must see the real Request type in solve()'s signature.
 import argparse
 import asyncio
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
 import sys
 import time
 from collections import defaultdict, deque
@@ -124,7 +129,71 @@ def visitor(request) -> str:
     return direct
 
 
-def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins: list[str]):
+class Usage:
+    """Daily totals of the demo's public use, kept on this machine in a small JSON file:
+    - visitors: people whose page reached this server that day (the page checks /api/health when it opens and then
+      every 30 s; each person counts once a day);
+    - askers: people who asked at least one question that day;
+    - questions, and what became of them: answered, loop_stopped, turned_away (by any of the limits), invalid (empty,
+      too long or not JSON) and failed (the model could not answer). The rest left before their answer finished.
+    Only totals are written, never an address or a question. Within a day a person is recognized by a keyed hash of
+    their address; the key is random, lives in memory only and changes every day, so the file holds nothing that leads
+    back to anyone, and days cannot be linked. Only requests from the public page count (their Origin header is one of
+    the allowed origins), which leaves out tests and load runs on this machine and visits to this server's own page.
+    A restart forgets who was seen that day, so someone seen both before and after it counts twice."""
+
+    FIELDS = ("visitors", "askers", "questions", "answered", "loop_stopped", "turned_away", "invalid", "failed")
+
+    def __init__(self, path: str | Path, origins: list[str], clock=time.time):
+        self.path, self.origins, self.clock = Path(path), set(origins), clock
+        self.totals = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.day, self.key, self.seen = "", b"", set()
+
+    def counts(self, request) -> bool:
+        """Whether a request came from the public page."""
+        return request.headers.get("origin", "") in self.origins
+
+    def _today(self) -> dict:
+        day = time.strftime("%Y-%m-%d", time.localtime(self.clock()))
+        if day != self.day:   # a new day: a new random key, and nobody seen yet
+            self.day, self.key, self.seen = day, secrets.token_bytes(32), set()
+        row = self.totals.setdefault(day, {})
+        for field in self.FIELDS:
+            row.setdefault(field, 0)
+        return row
+
+    def add(self, *fields: str) -> None:
+        row = self._today()
+        for field in fields:
+            row[field] += 1
+        self._save()
+
+    def once_today(self, who: str, field: str) -> None:
+        """Count `who` under `field` ("visitors" or "askers") the first time today only."""
+        row = self._today()
+        tag = hmac.new(self.key, f"{field}:{who}".encode(), hashlib.sha256).digest()
+        if tag not in self.seen:
+            self.seen.add(tag)
+            row[field] += 1
+            self._save()
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(json.dumps(self.totals, indent=1, sort_keys=True) + "\n")
+        os.replace(tmp, self.path)   # a reader never sees a half-written file
+
+
+def usage_report(path: str | Path) -> str:
+    """The daily totals in `path` as a table, one row per day."""
+    totals, fields = json.loads(Path(path).read_text()), Usage.FIELDS
+    rows = [("day", *fields)] + [(day, *(str(totals[day].get(f, 0)) for f in fields)) for day in sorted(totals)]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(rows[0]))]
+    return "\n".join("  ".join(cell.rjust(width) for cell, width in zip(row, widths)) for row in rows)
+
+
+def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins: list[str],
+              usage: Usage | None = None):
     import httpx
     from fastapi import FastAPI, Request
     from fastapi.middleware.cors import CORSMiddleware
@@ -148,7 +217,9 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
         return FileResponse(WEB / "index.html")
 
     @app.get("/api/health")
-    async def health():
+    async def health(request: Request):
+        if usage is not None and usage.counts(request):
+            usage.once_today(visitor(request), "visitors")
         try:
             ok = (await client.get("/health", timeout=3.0)).status_code == 200
         except httpx.HTTPError:
@@ -157,14 +228,24 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
 
     @app.post("/api/solve")
     async def solve(request: Request):
+        public = usage is not None and usage.counts(request)
+
+        def note(*fields: str) -> None:   # the daily totals (see Usage), for questions from the public page only
+            if public:
+                usage.add(*fields)
+
         try:
             body = await request.json()
         except ValueError:
+            note("questions", "invalid")
             return JSONResponse({"error": "send JSON"}, status_code=400)
         question = str(body.get("question", "")).strip()
         if not question or len(question) > MAX_QUESTION_CHARS:
+            note("questions", "invalid")
             return JSONResponse({"error": f"ask a question of 1 to {MAX_QUESTION_CHARS:,} characters"}, status_code=400)
         who, now = visitor(request), time.time()
+        if public:
+            usage.once_today(who, "askers")
         # If visitors cannot be told apart (a tunnel without X-Forwarded-For makes everyone 127.0.0.1), the
         # per-visitor rules would turn into one question at a time for everybody; the global limits still apply.
         known = who not in ("127.0.0.1", "::1", "?")
@@ -172,15 +253,19 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
         while times and now - times[0] > 60:
             times.popleft()
         if known and who in busy_visitors:
+            note("questions", "turned_away")
             return JSONResponse({"error": "your last question is still being answered"}, status_code=429)
         if known and len(times) >= PER_VISITOR_PER_MINUTE:
+            note("questions", "turned_away")
             return JSONResponse({"error": "that is a lot of questions in a minute; please wait a little"},
                                 status_code=429)
         if state["waiting"] >= MAX_WAITING:
+            note("questions", "turned_away")
             return JSONResponse({"error": "busy: too many people are waiting; try again in a minute"}, status_code=429)
         if known:
             times.append(now)
             busy_visitors.add(who)
+        note("questions")
 
         asked = as_question(question)
         prompt = prompt_for(asked, "qwen-math")
@@ -211,6 +296,7 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
                     yield f"data: {json.dumps({'started': True, 'queued_s': round(time.time() - started, 3)})}\n\n"
                     async with client.stream("POST", "/v1/completions", json=upstream) as r:
                         if r.status_code != 200:
+                            note("failed")
                             yield f"data: {json.dumps({'error': 'the model could not answer just now'})}\n\n"
                             return
                         async for line in r.aiter_lines():
@@ -237,12 +323,15 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
                           file=sys.stderr, flush=True)
                     stop = {"error": "the model got stuck repeating itself, so the answer was stopped. Rewording "
                                      "the question often helps", "text": looped}
+                    note("loop_stopped")
                     yield f"data: {json.dumps(stop)}\n\n"
                     return
                 done = {"done": True, "tokens": tokens, "seconds": round(time.time() - started, 1),
                         "answer": extract_boxed(text)}
+                note("answered")
                 yield f"data: {json.dumps(done)}\n\n"
             except httpx.HTTPError:
+                note("failed")
                 yield f"data: {json.dumps({'error': 'the model is offline right now'})}\n\n"
             finally:
                 busy_visitors.discard(who)
@@ -263,10 +352,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tokenizer", default=DEFAULT_MODEL)
     parser.add_argument("--port", type=int, default=8188)
     parser.add_argument("--allow-origin", action="append", default=[])
+    parser.add_argument("--usage-file", help="keep daily totals of public visits and questions in this JSON file "
+                                             "(no addresses, no questions; see Usage)")
+    parser.add_argument("--show-usage", metavar="FILE", help="print the daily totals in FILE and exit")
     args = parser.parse_args(argv)
+    if args.show_usage:
+        print(usage_report(args.show_usage))
+        return 0
     import uvicorn
 
-    app = build_app(args.backend, args.served_name, args.tokenizer, args.allow_origin)
+    usage = Usage(args.usage_file, args.allow_origin) if args.usage_file else None
+    app = build_app(args.backend, args.served_name, args.tokenizer, args.allow_origin, usage)
     uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, log_level="warning")
     return 0
 
