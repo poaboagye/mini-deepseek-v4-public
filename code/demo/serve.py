@@ -14,7 +14,8 @@ Endpoints:
   GET  /             the demo page (web/index.html)
   GET  /api/health   {"status": "ok" | "model-down", "active": n, "waiting": n}
   POST /api/solve    {"question": "..."}: a text/event-stream of {"asked": "..."} (only when the question was
-                     rewritten), {"delta": "..."} events, then {"done": true, "tokens": n, "seconds": s,
+                     rewritten), {"started": true, "queued_s": s} when an answer slot frees up (s = the wait in this
+                     front door's queue), {"delta": "..."} events, then {"done": true, "tokens": n, "seconds": s,
                      "answer": last \\boxed{} or null}, or {"error": "..."}; an answer stopped for repeating
                      itself ends with {"error": "...", "text": the answer up to the repetition, plus one copy}
 
@@ -206,7 +207,8 @@ def build_app(backend: str, served_name: str, tokenizer_name: str, allow_origins
                 finally:
                     state["waiting"] -= 1
                 state["active"] += 1
-                try:
+                try:   # the slot is released in the finally below, also if the visitor leaves at any yield
+                    yield f"data: {json.dumps({'started': True, 'queued_s': round(time.time() - started, 3)})}\n\n"
                     async with client.stream("POST", "/v1/completions", json=upstream) as r:
                         if r.status_code != 200:
                             yield f"data: {json.dumps({'error': 'the model could not answer just now'})}\n\n"

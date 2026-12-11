@@ -11,9 +11,11 @@ Qwen2.5-Math-1.5B after 100 GSPO updates ([on Hugging Face](https://huggingface.
 | `serve.py` | the front door on 127.0.0.1:8188: the page, `/api/health` and `/api/solve` (streamed); the run's prompt, greedy decoding, the limits, the bare-equation rewrite and the loop guard |
 | `web/index.html` | the page: Markdown and KaTeX, cleaned with DOMPurify |
 | `load_test.py` | many visitors at once through the front door |
+| `serving_metrics.py` | the serving metrics at several loads: time to first token, queue wait, per-user speed, success rate, throughput, GPU and KV-cache use, and how many concurrent users meet a target |
 | `../scripts/eval_served.py` | MATH-500 (or any test file in the run's format) through the served model |
 | `../scripts/served_logprob_parity.py` | the C7 log-probability check, against the served model |
 | `../tests/test_demo_serve.py` | unit tests for the rewrite, the loop guard and the visitor rule |
+| `../tests/test_serving_metrics.py` | unit tests for the metric helpers: percentiles, vLLM's metrics and the engine view |
 
 ## Run it
 
@@ -21,6 +23,7 @@ One NVIDIA GPU with 6 GB or more. Tested with vLLM 0.35.0 (PyTorch 2.14, CUDA 13
 
 ```bash
 pip install vllm==0.35.0
+pip install "math-verify[antlr4-13-2]==0.9.0" "pylatexenc==3.0b2"   # the run's grader, for eval_served.py
 bash demo/run_demo.sh        # the first run downloads the model (about 3.1 GB)
 # then open http://127.0.0.1:8188/
 ```
