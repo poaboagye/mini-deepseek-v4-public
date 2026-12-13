@@ -1,4 +1,4 @@
-"""The public front door of the control-run demo (Qwen2.5-Math-1.5B after 100 GSPO updates). The model itself runs in
+"""The public front door of the control-run demo (Qwen2.5-Math-1.5B after 400 GSPO updates). The model itself runs in
 vLLM (`vllm serve`, see run_demo.sh), which batches many answers on the GPU at once; this small server sits in front
 of it, on 127.0.0.1 only, and does what a public page needs:
 - the demo page at /, and /api/health and /api/solve for it (the page streams the answer as server-sent events);

@@ -1,7 +1,7 @@
 # The control-run model as a public demo
 
 A page where anyone can ask the control-run model a math problem, served from one consumer GPU. The model is
-Qwen2.5-Math-1.5B after 100 GSPO updates ([on Hugging Face](https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b),
+Qwen2.5-Math-1.5B after 400 GSPO updates ([on Hugging Face](https://huggingface.co/paboagye/mini-deepseek-v4-control-qwen2.5-math-1.5b),
 [Part 14](https://poaboagye.github.io/blog/14-control-run/) of the series). The live copy is
 [poaboagye.github.io/demo](https://poaboagye.github.io/demo/), online while my laptop is on.
 
@@ -15,6 +15,9 @@ Qwen2.5-Math-1.5B after 100 GSPO updates ([on Hugging Face](https://huggingface.
 | `../scripts/eval_served.py` | MATH-500 (or any test file in the run's format) through the served model |
 | `../scripts/served_logprob_parity.py` | the C7 log-probability check, against the served model |
 | `../tests/test_demo_serve.py` | unit tests for the rewrite, the loop guard and the visitor rule |
+| `demobench.py` | DemoBench: 700 inputs the demo handled badly (bare arithmetic, bare equations, short requests, MATH-500 in plain text, problems that invite code), with exact answers, from a fixed seed |
+| `eval_demobench.py` | DemoBench through the served model, asked as the demo asks: accuracy, loops, cap hits and invented code output, by category |
+| `../tests/test_demobench.py` | unit tests for DemoBench: determinism, exact answers, the plain-text conversion and the summary |
 | `../tests/test_serving_metrics.py` | unit tests for the metric helpers: percentiles, vLLM's metrics and the engine view |
 
 ## Run it
@@ -59,8 +62,11 @@ bash demo/run_demo.sh        # the first run downloads the model (about 3.1 GB)
   slower), an FP8 KV cache (needs FlashInfer and nvcc), and an INT8 KV cache (it failed the log-probability check, and
   greedy MATH-500 fell from 66.8% to 44.8%).
 
-The served model passes the C7 log-probability check (mean 0.0057 nats per token) and matches the run's own
-evaluation on MATH-500 (avg@8 53.55% against 53.95%, a difference within the noise).
+At launch the demo served update 100, which passes the C7 log-probability check (mean 0.0057 nats per token) and
+matches the run's own evaluation on MATH-500 (avg@8 53.55% against 53.95%, a difference within the noise). Since
+13 December 2026 it serves update 400, which passes the same check (0.0045 nats per token) and scores 69.2% on greedy
+MATH-500 through the server, against 68.4% in the run's own evaluation (McNemar p 0.60). On DemoBench, asked as
+typed, update 400 answers 77.7% against update 100's 68.7%, and its loops fell from 4.4% to 0.7%.
 
 ## Sharing it
 
