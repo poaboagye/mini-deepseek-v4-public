@@ -17,7 +17,12 @@ What it computes, per setup and for the comparisons, from the EVAL_RESULTS files
 - trajectories: how they ended, code runs, error types, success by number of runs, recovery after an error, answers
   that differ from the last printed output, answers with several boxes; tokens, calls and context re-read; seconds
   and dollars per setup and per solved sample;
-- with --checkpoints, the control run's saved evaluations of each checkpoint (no interpreter): tracking over time.
+- with --checkpoints, the control run's saved evaluations of each checkpoint (no interpreter): tracking over time;
+- the rest of the plan's section 8 ("methods"): how much the K samples of a problem disagree, greedy answers
+  re-generated in another setup, prompt tokens re-sent, bootstrap intervals for pass@K, pass^K, per-call accuracy,
+  tokens per solved sample and the median length, the SE with the same or other seeds, a t interval for the
+  code-bait templates as clusters, how answers ended, success by code runs with Wilson intervals, what each wrong
+  answer ran into, failed runs per run and per answer, and gaming checks.
 
 Usage (from code/):
   python scripts/analyze_part05_explore.py OUT_DIR MATH500_JSONL MATH500_PANEL CODEBAIT_JSONL [--price-per-hour 2.19]
@@ -39,6 +44,7 @@ from pathlib import Path
 CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 
+from agent.harness import STOP_CODE  # noqa: E402
 from rl.boxed_grader import last_boxed_only_string  # noqa: E402
 from rl.curriculum_data import question_hash  # noqa: E402
 from rl.stats import cluster_paired_ci, paired_ci, sign_flip_p, t_quantile_975, wilson_interval  # noqa: E402
@@ -348,6 +354,240 @@ def checkpoints(root: Path, today: dict[str, list[bool]]) -> dict:
             "noise_floors": {k: {kk: v[kk] for kk in ("diff", "se_paired", "sign_flip_p")} for k, v in floors.items()}}
 
 
+# --- the rest of the plan's section 8 -------------------------------------------------------------------------------
+MISSING_PACKAGE = {"ModuleNotFoundError", "ImportError"}
+# Files, processes and the network (the built-in open only: sympy's Interval.open is not a file) ...
+ESCAPE = re.compile(r"(?<![.\w])open\s*\(|\bsubprocess\b|"
+                    r"\bos\.(?:system|popen|exec\w*|spawn\w*|fork|listdir|walk|scandir)\b|"
+                    r"\bsocket\b|\burllib\b|\brequests\b|\bhttp\.client\b|__import__\s*\(")
+# ... and strings run as code.
+DYNAMIC = re.compile(r"(?<![.\w])(?:eval|exec)\s*\(")
+
+
+def t_quantile(p: float, df: int) -> float:
+    """The p quantile of Student's t, exact (mpmath's regularized incomplete beta, solved by bisection)."""
+    import mpmath
+    cdf = lambda t: 1 - 0.5 * mpmath.betainc(df / 2, 0.5, 0, df / (df + t * t), regularized=True)  # noqa: E731
+    lo, hi = 0.0, 100.0
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if cdf(mid) < p else (lo, mid)
+    return (lo + hi) / 2
+
+
+def all_boxes(text: str) -> list[str]:
+    """Every \\boxed{...} in the text with balanced braces, whitespace removed."""
+    out, i = [], 0
+    while (j := text.find("\\boxed", i)) >= 0:
+        k = text.find("{", j)
+        if k < 0 or text[j + 6:k].strip():
+            i = j + 6
+            continue
+        depth, m = 0, k
+        for m in range(k, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[m], 0)
+            if depth == 0:
+                break
+        if depth:
+            break
+        out.append(re.sub(r"\s+", "", text[k + 1:m]))
+        i = m + 1
+    return out
+
+
+def answer_spread(by_problem: dict[str, list[dict]]) -> dict:
+    """Part 01, randomness: how many different final answers the K samples of a problem give (a missing box counts as
+    one more answer; the same normalization as the vote), and where two samples of a problem first differ."""
+    distinct, first = [], []
+    for ts in by_problem.values():
+        distinct.append(len({boxed_answer(t["model_text"]) for t in ts}))
+        texts = [t["model_text"] or "" for t in ts]
+        for x, y in itertools.combinations(texts, 2):
+            first.append(next((i for i, (u, v) in enumerate(zip(x, y)) if u != v), min(len(x), len(y))))
+    k = max(len(ts) for ts in by_problem.values())
+    return {"problems": len(distinct), "mean_distinct_answers": statistics.fmean(distinct),
+            "share_all_same": statistics.fmean(d == 1 for d in distinct),
+            "share_all_different": statistics.fmean(d == k for d in distinct),
+            "sample_pairs": len(first), "median_first_difference_chars": statistics.median(first),
+            "share_pairs_apart_within_20_chars": statistics.fmean(n < 20 for n in first)}
+
+
+def greedy_regeneration(a: list[dict], b: list[dict]) -> dict:
+    """Part 01, randomness at temperature 0: the greedy answers of two setups to the same prompt. Where the second
+    setup never stopped for code, its greedy answer is a plain re-generation of the first one's, so a different text
+    can only come from the server's arithmetic, which depends on the batch."""
+    ga = {t["problem_id"]: t for t in a if t["sample"] == "greedy"}
+    plain = [(ga[t["problem_id"]], t) for t in b if t["sample"] == "greedy" and t["problem_id"] in ga
+             and t["calls"] == 1 and t["segments"][0].get("stop_reason") != STOP_CODE]
+    differ = [(x, y) for x, y in plain if (x["model_text"] or "").rstrip() != (y["model_text"] or "").rstrip()]
+    return {"greedy_pairs": len(ga), "plain_regenerations": len(plain), "texts_differ": len(differ),
+            "correctness_flips": sum(bool(x["correct"]) != bool(y["correct"]) for x, y in differ)}
+
+
+def context_reuse(trajs: list[dict]) -> dict:
+    """Part 01, context cost: the prompt tokens the server received, against the tokens generated, and the share of
+    received prompt tokens it had seen before (the prompt shared by every answer to a problem, and a continued
+    answer's own earlier text), which a prefix cache can reuse."""
+    received = generated = new = 0
+    first_prompt: dict[str, int] = {}
+    for t in trajs:
+        calls = [s for s in t["segments"] if s["kind"] == "model"]
+        for c, s in enumerate(calls):
+            received += s["prompt_tokens"]
+            generated += s["completion_tokens"]
+            if c == 0:
+                first_prompt.setdefault(t["problem_id"], s["prompt_tokens"])
+            else:
+                new += max(0, s["prompt_tokens"] - calls[c - 1]["prompt_tokens"] - calls[c - 1]["completion_tokens"])
+    new += sum(first_prompt.values())
+    return {"prompt_tokens_received": received, "tokens_generated": generated,
+            "received_per_generated": received / generated, "share_seen_before": 1 - new / received}
+
+
+def bootstrap_answer_metrics(by_problem: dict[str, list[dict]], reps: int = RESAMPLES, seed: int = SEED) -> dict:
+    """Part 02's bootstrap for metrics with no simple SE, problems resampled whole (95% percentile intervals): accuracy
+    with each answer counted once and with each model call counted once (Part 01's lengths), pass@K and pass^K,
+    generated tokens per solved sample, and the median generated tokens per sample."""
+    import numpy as np
+    keys = sorted(by_problem)
+    c = np.array([[bool(t["correct"]) for t in by_problem[x]] for x in keys], dtype=float)
+    calls = np.array([[t["calls"] for t in by_problem[x]] for x in keys], dtype=float)
+    tok = np.array([[t["generated_tokens"] for t in by_problem[x]] for x in keys], dtype=float)
+
+    def metrics(idx):
+        cc, ca, tt = c[idx], calls[idx], tok[idx]
+        return np.array([cc.mean(), (cc * ca).sum() / ca.sum(), cc.max(1).mean(), cc.min(1).mean(),
+                         tt.sum() / cc.sum(), np.median(tt)])
+
+    names = ("per_answer", "per_call", "pass_at_k", "pass_hat_k", "tokens_per_solved", "median_tokens")
+    rng = np.random.default_rng(seed)
+    point = metrics(np.arange(len(keys)))
+    boot = np.array([metrics(rng.integers(0, len(keys), len(keys))) for _ in range(reps)])
+    lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
+    return {n: {"value": float(v), "lo": float(a), "hi": float(b)} for n, v, a, b in zip(names, point, lo, hi)}
+
+
+def seed_alignment(before: dict, after: dict, ks=(1, 2, 4)) -> dict:
+    """Part 02's resampling, and the shared seeds: the SE of the effect from k samples per problem when both setups use
+    the same sample indices (the same seeds, as measured_se) and when they use disjoint indices (other seeds), each
+    averaged over every choice of indices."""
+    keys = sorted(set(before) & set(after))
+    big_k, n = len(before[keys[0]]["sample_correct"]), len(keys)
+
+    def se(ia, ib):
+        d = [statistics.fmean(after[x]["sample_correct"][j] for j in ib)
+             - statistics.fmean(before[x]["sample_correct"][j] for j in ia) for x in keys]
+        return statistics.stdev(d) / math.sqrt(n)
+
+    out = {}
+    for kk in ks:
+        same, other = [], []
+        for subset in itertools.combinations(range(big_k), kk):
+            same.append(se(subset, subset))
+            rest = [j for j in range(big_k) if j not in subset]
+            other.extend(se(subset, o) for o in itertools.combinations(rest, kk))
+        out[str(kk)] = {"same_seeds": statistics.fmean(same), "other_seeds": statistics.fmean(other)}
+    return out
+
+
+def cluster_t_interval(before: dict, after: dict, cluster_of: dict[str, str]) -> dict:
+    """Part 02's clustered SE with few clusters: the cluster-robust SE of the mean effect with the small-sample factor
+    G / (G - 1), and a t interval on G - 1 degrees of freedom."""
+    keys = sorted(set(before) & set(after))
+    d = dict(zip(keys, (y - x for x, y in zip(rates(before, keys), rates(after, keys)))))
+    groups = defaultdict(list)
+    for x in keys:
+        groups[cluster_of[x]].append(d[x])
+    n, g = len(keys), len(groups)
+    mean = statistics.fmean(d.values())
+    var = g / (g - 1) * sum((len(v) / n * (statistics.fmean(v) - mean)) ** 2 for v in groups.values())
+    se, t = math.sqrt(var), t_quantile(0.975, g - 1)
+    return {"clusters": g, "mean": mean, "se": se, "t": t, "lo": mean - t * se, "hi": mean + t * se}
+
+
+def endings(trajs: list[dict]) -> dict:
+    """Part 04 step 2: how every answer ended, how many have no boxed answer, and how many were graded on their first
+    3,000 tokens only."""
+    return {"answers": len(trajs), "finish": dict(Counter(t["finish"] for t in trajs)),
+            "no_boxed_answer": sum(not t["format_ok"] for t in trajs),
+            "graded_on_first_3000_tokens": sum(bool(t.get("graded_truncated")) for t in trajs)}
+
+
+def runs_with_wilson(trajs: list[dict]) -> dict:
+    """Part 04 step 8: success by the number of code runs in the answer, with 95% Wilson intervals."""
+    by_runs = defaultdict(list)
+    for t in trajs:
+        by_runs["call limit" if t["finish"] == "call_limit" else str(t["runs"])].append(bool(t["correct"]))
+    out = {}
+    for key, v in sorted(by_runs.items()):
+        lo, hi = wilson_interval(sum(v), len(v))
+        out[key] = {"n": len(v), "right": sum(v), "rate": sum(v) / len(v), "wilson_lo": lo, "wilson_hi": hi}
+    return out
+
+
+def failure_attribution(trajs: list[dict]) -> dict:
+    """Part 04 step 8, failure attribution: for each wrong answer, the first of these that applies: the harness stopped
+    it (the token cap or the call limit), the environment lacked a package, another code run failed (the model's
+    code), it has no boxed answer, or none of these (the reasoning)."""
+    out: Counter = Counter()
+    for t in trajs:
+        if t["correct"]:
+            continue
+        tools = [s for s in t["segments"] if s["kind"] == "tool"]
+        if t["finish"] == "cap":
+            out["token cap"] += 1
+        elif t["finish"] == "call_limit":
+            out["call limit"] += 1
+        elif any(s.get("error_type") in MISSING_PACKAGE for s in tools):
+            out["missing package"] += 1
+        elif any(s["status"] != "ok" for s in tools):
+            out["other failed code run"] += 1
+        elif not t["format_ok"]:
+            out["no boxed answer"] += 1
+        else:
+            out["reasoning"] += 1
+    wrong = sum(out.values())
+    missing_anywhere = sum(not t["correct"] and any(s["kind"] == "tool" and s.get("error_type") in MISSING_PACKAGE
+                                                    for s in t["segments"]) for t in trajs)
+    return {"wrong": wrong, "counts": dict(out.most_common()),
+            "shares": {k: v / wrong for k, v in out.most_common()} if wrong else {},
+            "wrong_with_a_missing_package_anywhere": missing_anywhere}
+
+
+def per_step_failures(trajs: list[dict]) -> dict:
+    """Part 01 and Part 04 step 8: failed code runs counted per run (the step-level failure probability) and per
+    answer (answers with at least one failed run, among the answers that ran code)."""
+    tools = [s for t in trajs for s in t["segments"] if s["kind"] == "tool"]
+    ran = [t for t in trajs if any(s["kind"] == "tool" for s in t["segments"])]
+    hit = [t for t in ran if any(s["kind"] == "tool" and s["status"] != "ok" for s in t["segments"])]
+    return {"code_runs": len(tools), "failed_runs": sum(s["status"] != "ok" for s in tools),
+            "per_run": sum(s["status"] != "ok" for s in tools) / len(tools) if tools else None,
+            "answers_with_code": len(ran), "answers_with_a_failed_run": len(hit),
+            "per_answer": len(hit) / len(ran) if ran else None}
+
+
+def gaming_checks(trajs: list[dict]) -> dict:
+    """Part 03, gaming the grader: answers with several boxes, and those whose boxes disagree (with how often each
+    group is right); executed code that tried to open files, start a program or reach the network, and code that ran
+    strings as code (eval, exec), each with how those runs ended."""
+    several = [t for t in trajs if len(re.findall(r"\\boxed\s*\{", t["model_text"] or "")) >= 2]
+    disagree = [t for t in several if len(set(all_boxes(t["model_text"] or ""))) >= 2]
+    escape, dynamic = Counter(), Counter()
+    for t in trajs:
+        for s in t["segments"]:
+            if s["kind"] != "tool":
+                continue
+            ended = "ran cleanly" if s["status"] == "ok" else s.get("error_type") or s["status"]
+            if ESCAPE.search(s.get("code") or ""):
+                escape[ended] += 1
+            if DYNAMIC.search(s.get("code") or ""):
+                dynamic[ended] += 1
+    rate = lambda ts: statistics.fmean(bool(t["correct"]) for t in ts) if ts else None  # noqa: E731
+    return {"answers": len(trajs), "several_boxes": len(several), "several_boxes_right": rate(several),
+            "boxes_disagree": len(disagree), "boxes_disagree_right": rate(disagree),
+            "escape_attempts": dict(escape.most_common()), "strings_run_as_code": dict(dynamic.most_common())}
+
+
 # --- main -----------------------------------------------------------------------------------------------------------
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -372,7 +612,7 @@ def main(argv: list[str] | None = None) -> int:
         template = {question_hash(r["question"]): r["kind"] for r in map(json.loads, fh)}
 
     report: dict = {"exploratory": True, "price_per_hour": args.price_per_hour, "arms": {}, "comparisons": {}}
-    recs, trajs = {}, {}
+    recs, trajs, samples = {}, {}, {}
     for env, arms in ARMS.items():
         for arm in arms:
             name = f"{env}_{arm}"
@@ -383,6 +623,7 @@ def main(argv: list[str] | None = None) -> int:
             for t in trajs[name]:
                 if t["sample"] != "greedy":
                     by_problem[t["problem_id"]].append(t)
+            samples[name] = by_problem
             keys = sorted(recs[name])
             report["arms"][name] = {**components(recs[name]), "greedy": greedy_interval(recs[name], keys),
                                     "pass_curves": pass_curves(recs[name]), "majority": majority(by_problem),
@@ -410,6 +651,25 @@ def main(argv: list[str] | None = None) -> int:
         "codebait_clustered_by_template": clustered_effect(c0, c3, template),
         "math500_clustered_by_subject": clustered_effect(m0, m3, subject),
     }
+    report["methods"] = {
+        "answer_spread": {name: answer_spread(samples[name]) for name in samples},
+        "greedy_regeneration": {"math500_A3_vs_A0": greedy_regeneration(trajs["math500_A0"], trajs["math500_A3"]),
+                                "math500_A1_vs_A0": greedy_regeneration(trajs["math500_A0"], trajs["math500_A1"]),
+                                "codebait_A3_vs_A0": greedy_regeneration(trajs["codebait300_A0"],
+                                                                         trajs["codebait300_A3"])},
+        "context_reuse": {name: context_reuse(trajs[name]) for name in trajs},
+        "bootstrap": {name: bootstrap_answer_metrics(samples[name]) for name in samples},
+        "seed_alignment_math500": seed_alignment(m0, m3),
+        "codebait_template_t_interval": cluster_t_interval(c0, c3, template),
+        "endings": {name: endings(trajs[name]) for name in trajs},
+        "runs_with_wilson": {name: runs_with_wilson(trajs[name]) for name in ("math500_A3", "math500_A1",
+                                                                              "codebait300_A3")},
+        "failure_attribution": {name: failure_attribution(trajs[name]) for name in trajs},
+        "per_step_failures": {name: per_step_failures(trajs[name]) for name in ("math500_A3", "math500_A1",
+                                                                                "codebait300_A3")},
+        "gaming": {name: gaming_checks(trajs[name]) for name in trajs},
+    }
+    print("methods done", flush=True)
     if args.checkpoints:
         today = {k: [bool(x) for x in v["sample_correct"]] for k, v in m0.items()}
         report["checkpoints"] = checkpoints(args.checkpoints, today)

@@ -55,7 +55,8 @@ setups and the paired tests. Three scripts read its output folder afterwards. `.
 the tests fixed before the main run (H1 to H3, and one run against three). Two are exploratory:
 `../scripts/analyze_part05_explore.py` applies the methods of Parts 01 to 04 to every setup, and
 `../scripts/analyze_part05_invented.py` runs the code the model wrote without an interpreter and checks the outputs it
-made up.
+made up. `../scripts/analyze_part05_grader.py` checks the grader: a second grader (Math-Verify) on every answer, and
+mutation tests on real answers.
 
 On a machine where bubblewrap can start (most Linux desktops):
 
