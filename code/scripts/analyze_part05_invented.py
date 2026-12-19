@@ -71,10 +71,10 @@ def summarize(trajs: list[dict], linked: dict, sandbox: Sandbox, workers: int) -
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(lambda t: runs_for(t, sandbox), trajs))
     pairs = Counter(r["verdict"] for rs in results for r in rs)
-    groups = {"no code": [], "all invented outputs agree": [], "an invented output is wrong": []}
+    groups = {"no invented output": [], "all invented outputs agree": [], "an invented output is wrong": []}
     for t, rs in zip(trajs, results):
         if not rs:
-            groups["no code"].append(t)
+            groups["no invented output"].append(t)
         elif all(r["verdict"] == "agrees" for r in rs):
             groups["all invented outputs agree"].append(t)
         else:
