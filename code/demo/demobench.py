@@ -244,7 +244,10 @@ def primes_upto(n: int) -> list[int]:
     return [i for i, f in enumerate(sieve) if f]
 
 
-def gen_e(rng: random.Random) -> list[dict]:
+def gen_e(rng: random.Random, count: int | None = None) -> list[dict]:
+    """Code bait: counting and summing problems that invite Python. count defaults to COUNTS["E"] (DemoBench's 50);
+    scripts/make_codebait.py asks for more with another seed."""
+    target = COUNTS["E"] if count is None else count
     P = primes_upto(10_000)
     out, seen = [], set()
 
@@ -256,7 +259,7 @@ def gen_e(rng: random.Random) -> list[dict]:
     def divisors(n: int) -> list[int]:
         return [d for d in range(1, n + 1) if n % d == 0]
 
-    while len(out) < COUNTS["E"]:
+    while len(out) < target:
         k = rng.randrange(10)
         if k == 0:
             n = rng.randint(10, 40)
