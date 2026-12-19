@@ -23,7 +23,7 @@ This is the code for a DeepSeek-V4-style mixture-of-experts language model, buil
 | `code/scripts/` | Data preparation, GPU health checks, setup, monitoring, the analysis scripts (e.g. `analyze_control.py`) and `control_continue.sh`, which continues the control run from a saved checkpoint |
 | `code/patches/megatron-d6316eb45.patch` | Our changes to Megatron-LM at commit `d6316eb45`: sequence-level GSPO ratios and related fixes |
 | `code/reproducibility/` | The pinned package versions and the input checksums |
-| `code/tests/` | 643 unit tests; no GPU needed |
+| `code/tests/` | 652 unit tests; no GPU needed |
 
 Some code comments refer to a "runbook" or a "lab notebook". Their public form is the Guide and the Reference on the
 website.
