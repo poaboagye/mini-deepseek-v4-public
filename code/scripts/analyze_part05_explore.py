@@ -13,6 +13,7 @@ What it computes, per arm and for the comparisons, from the EVAL_RESULTS files a
 - pass@k and pass^k for k = 1 to K against the independent-trials prediction; majority vote over k samples;
 - one new run against a small baseline: how often a run of the unchanged agent falls outside the baseline's CI and
   outside its prediction interval;
+- the A1-to-A3 difference split by how A1's samples ended (did the one allowed run cut them off?);
 - trajectories: how they ended, code runs, error types, success by number of runs, recovery after an error, answers
   that differ from the last printed output, answers with several boxes; tokens, calls and context re-read; seconds
   and dollars per arm and per solved sample;
@@ -228,6 +229,25 @@ def compare(before: dict, after: dict, keys: list[str] | None = None) -> dict:
             "sign_flip_p": sign_flip_p(diffs, FLIPS, SEED), "boot_lo": ci["boot_lo"], "boot_hi": ci["boot_hi"]}
 
 
+def gap_by_finish(before: list[dict], after: list[dict]) -> dict:
+    """Split a paired difference by how the first arm's samples ended (end token, call limit, cap), greedy left out.
+
+    Each part is the share of samples times the change in their success rate, the samples linked by problem and sample
+    index; the parts add up to the difference in avg@K.
+    """
+    linked = {(t["problem_id"], t["sample"]): t for t in after if t["sample"] != "greedy"}
+    groups = defaultdict(list)
+    for t in before:
+        if t["sample"] != "greedy":
+            groups[t["finish"]].append((t, linked[(t["problem_id"], t["sample"])]))
+    n = sum(len(v) for v in groups.values())
+    return {finish: {"samples": len(v), "share": len(v) / n,
+                     "before_right": statistics.fmean(bool(x["correct"]) for x, _ in v),
+                     "after_right": statistics.fmean(bool(y["correct"]) for _, y in v),
+                     "contribution": sum(bool(y["correct"]) - bool(x["correct"]) for x, y in v) / n}
+            for finish, v in sorted(groups.items())}
+
+
 def effect_parts(before: dict, after: dict) -> dict:
     """Variance parts of the per-problem effect, the projected SE and MDE for other numbers of samples, and the SE
     measured by subsampling the samples (every subset of size k, averaged)."""
@@ -382,6 +402,7 @@ def main(argv: list[str] | None = None) -> int:
     cats = {**by_category(m0, m3, groups_subject), **by_category(m0, m3, groups_level)}
     report["comparisons"] = {
         "math500_A3_vs_A0": compare(m0, m3), "math500_A3_vs_A1": compare(m1, m3), "math500_A1_vs_A0": compare(m0, m1),
+        "math500_A3_vs_A1_by_A1_finish": gap_by_finish(trajs["math500_A1"], trajs["math500_A3"]),
         "codebait_A3_vs_A0": compare(c0, c3),
         "effect_parts_math500": effect_parts(m0, m3), "effect_parts_codebait": effect_parts(c0, c3),
         "math500_categories": cats, "math500_category_tests": holm_counts(cats),

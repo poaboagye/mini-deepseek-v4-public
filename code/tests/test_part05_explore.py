@@ -75,6 +75,23 @@ class TestEffects(unittest.TestCase):
         self.assertEqual((h["significant_uncorrected"], h["significant_holm"], h["significant_bonferroni"]), (2, 2, 1))
 
 
+class TestGapByFinish(unittest.TestCase):
+    def test_parts_add_up_to_the_difference(self):
+        def traj(pid, sample, finish, correct):
+            return {"problem_id": pid, "sample": sample, "finish": finish, "correct": correct}
+        a1 = [traj("p", 0, "eos", True), traj("p", 1, "eos", False), traj("q", 0, "call_limit", False),
+              traj("q", 1, "call_limit", False), traj("q", "greedy", "call_limit", False)]
+        a3 = [traj("p", 0, "eos", True), traj("p", 1, "eos", False), traj("q", 0, "eos", True),
+              traj("q", 1, "eos", False), traj("q", "greedy", "eos", True)]
+        parts = ex.gap_by_finish(a1, a3)
+        self.assertEqual(parts["eos"]["samples"], 2)
+        self.assertEqual(parts["call_limit"]["samples"], 2)                  # greedy left out
+        self.assertAlmostEqual(parts["eos"]["contribution"], 0.0)
+        self.assertAlmostEqual(parts["call_limit"]["contribution"], 0.25)
+        self.assertAlmostEqual(parts["call_limit"]["after_right"], 0.5)
+        self.assertAlmostEqual(sum(x["contribution"] for x in parts.values()), 2 / 4 - 1 / 4)
+
+
 class TestInventedOutputs(unittest.TestCase):
     def test_agree(self):
         self.assertTrue(inv.agree("8", " 8\n"))
@@ -88,6 +105,17 @@ class TestInventedOutputs(unittest.TestCase):
         text = ("First.\n```python\nprint(2 ** 3)\n```\n```output\n8\n```\nThen.\n```python\nx = 1\nprint(x)\n```\n"
                 "```output\n1\n```\nSo \\boxed{8}.")
         self.assertEqual(inv.PAIR.findall(text), [("print(2 ** 3)\n", "8\n"), ("x = 1\nprint(x)\n", "1\n")])
+
+    def test_same_start(self):
+        a0 = {"segments": [{"text": "Think.\n```python\nprint(1)\n```\n```output\n2\n```\nSo \\boxed{2}."}]}
+        stop = lambda text: {"segments": [{"text": text, "stop_reason": "```output"}]}  # noqa: E731
+        done = lambda text: {"segments": [{"text": text, "stop_reason": None}]}  # noqa: E731
+        self.assertTrue(inv.same_start(a0, stop("Think.\n```python\nprint(1)\n```")))
+        self.assertFalse(inv.same_start(a0, stop("Thinks.\n```python\nprint(1)\n```")))   # drifted before the block
+        self.assertFalse(inv.same_start(a0, stop("Think.")))                                # stopped somewhere else
+        plain = {"segments": [{"text": "Plain. \\boxed{3}"}]}
+        self.assertTrue(inv.same_start(plain, done("Plain. \\boxed{3}\n")))
+        self.assertFalse(inv.same_start(plain, done("Plain. \\boxed{4}")))
 
 
 if __name__ == "__main__":

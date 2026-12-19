@@ -8,7 +8,10 @@ the real one:
 - "differs": the code ran and printed something else;
 - "code fails": the real run raised or timed out, so the invented output describes a run that could not happen.
 It then links each A0 sample to the A3 sample with the same problem and sample index (both arms start from the same
-seed): when A0's invented output was wrong, how often was A0 right, and how often was A3 right?
+seed): when A0's invented output was wrong, how often was A0 right, and how often was A3 right? The same seed does not
+make the texts equal, because GPU arithmetic depends on the batch, so the comparison is repeated on the samples where
+both arms wrote the same text up to the first output block ("same start"). There A3 is the same answer, continued
+with the real output in place of the invented one.
 
 Usage (from code/): python scripts/analyze_part05_invented.py OUT_DIR --python SANDBOX_PYTHON [--json REPORT]
     [--workers 12] [--isolation bwrap]
@@ -25,7 +28,7 @@ from pathlib import Path
 CODE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE))
 
-from agent.harness import cumulative_program  # noqa: E402
+from agent.harness import STOP_CODE, cumulative_program  # noqa: E402
 from agent.sandbox import Sandbox  # noqa: E402
 
 PAIR = re.compile(r"```python\n(.*?)```[ \t]*\n?```output\n(.*?)```", re.S)
@@ -42,6 +45,14 @@ def agree(invented: str, real: str) -> bool:
         return True
     na, nb = numbers(a), numbers(b)
     return bool(na) and len(na) == len(nb) and all(abs(x - y) <= 1e-6 * max(1.0, abs(x), abs(y)) for x, y in zip(na, nb))
+
+
+def same_start(a0: dict, a3: dict) -> bool:
+    """Did A3's first call write exactly A0's text up to A0's first output block (or all of it, without one)?"""
+    t0, first = a0["segments"][0]["text"], a3["segments"][0]
+    if first.get("stop_reason") == STOP_CODE:
+        return t0.startswith(first["text"]) and t0[len(first["text"]):].lstrip().startswith(STOP_CODE)
+    return t0.rstrip() == first["text"].rstrip()
 
 
 def runs_for(trajectory: dict, sandbox: Sandbox) -> list[dict]:
@@ -73,12 +84,23 @@ def summarize(trajs: list[dict], linked: dict, sandbox: Sandbox, workers: int) -
         a3 = [linked[(t["problem_id"], t["sample"])]["correct"] for t in ts if (t["problem_id"], t["sample"]) in linked]
         by_group[name] = {"trajectories": len(ts), "A0_right": statistics.fmean(t["correct"] for t in ts) if ts else None,
                           "A3_right_same_samples": statistics.fmean(a3) if a3 else None, "linked": len(a3)}
+    same, n_linked = {}, 0
+    for name, ts in groups.items():
+        both = [(t, linked[(t["problem_id"], t["sample"])]) for t in ts if (t["problem_id"], t["sample"]) in linked]
+        n_linked += len(both)
+        kept = [(t, a) for t, a in both if same_start(t, a)]
+        same[name] = {"trajectories": len(kept),
+                      "A0_right": statistics.fmean(t["correct"] for t, _ in kept) if kept else None,
+                      "A3_right": statistics.fmean(a["correct"] for _, a in kept) if kept else None}
+    n_same = sum(g["trajectories"] for g in same.values())
     total = sum(pairs.values())
     return {"trajectories": len(trajs), "with_code": sum(bool(rs) for rs in results), "pairs": total,
             "verdicts": dict(pairs), "shares": {k: v / total for k, v in pairs.items()} if total else {},
             "failed_runs": dict(Counter(r["error_type"] or r["status"] for rs in results for r in rs
                                         if r["status"] != "ok").most_common(10)),
-            "by_group": by_group}
+            "by_group": by_group,
+            "same_start": {"linked": n_linked, "same": n_same, "share": n_same / n_linked if n_linked else None,
+                           "by_group": same}}
 
 
 def main(argv: list[str] | None = None) -> int:
