@@ -25,7 +25,9 @@ Usage (from code/):
         agent/requirements-sandbox.txt (default: this interpreter).
   --isolation process needs --run-as (an unprivileged user) and the harness running as root, for containers where
         bubblewrap cannot start.
-Needs transformers (the tokenizer) and the grader's packages (sympy, pylatexenc, math-verify).
+Needs transformers (the tokenizer) and the grader's packages (agent/requirements-harness.txt).
+Exit codes: 0 when every trajectory was graded; 3 when some failed after the client's retries (they are listed in
+the summary and their problems left out); 1 when the run stopped, for example because the sandbox was not secure.
 """
 import argparse
 import json
@@ -249,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: summary[k] for k in ("arm", "problems", "greedy_accuracy", f"avg@{args.samples}",
                                              "finish", "code_runs", "errors", "timeouts", "name_errors",
                                              "seconds")}))
-    return 1 if failed else 0
+    return 3 if failed else 0
 
 
 if __name__ == "__main__":

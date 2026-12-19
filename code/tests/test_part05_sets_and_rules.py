@@ -6,6 +6,7 @@ Run from code/:  python -m unittest tests.test_part05_sets_and_rules
 """
 import importlib.util
 import math
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -67,6 +68,23 @@ class TestPilotRules(unittest.TestCase):
         self.assertEqual(rule.state_rule(2, 100)["state"], "newest")
         self.assertEqual(rule.state_rule(3, 100)["state"], "cumulative")
         self.assertEqual(rule.state_rule(0, 0)["state"], "newest")
+
+
+class TestRunScript(unittest.TestCase):
+    SCRIPT = CODE / "scripts" / "part05_run.sh"
+
+    def test_bash_syntax(self):
+        subprocess.run(["bash", "-n", str(self.SCRIPT)], check=True)
+
+    def test_usage_without_arguments(self):
+        r = subprocess.run(["bash", str(self.SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Usage", r.stdout)
+
+    def test_checksums_match_the_preregistration(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("c71991f1b8e2a62c10fcd13f4330d4a17c27508084c7122d4f5ab3e9a123e22d", text)
+        self.assertIn("19328985cb6d533e304a0905682ac2ae75e94ef9b40f134a1db0d24d61493025", text)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,11 @@ contamination-free set).
 
 ## Running it
 
+Three environments, kept apart: the server's (`requirements-serving.txt`), the harness's (`requirements-harness.txt`)
+and the sandbox's (`requirements-sandbox.txt`). `../scripts/part05_run.sh` runs the whole pre-registered experiment
+of Part 05 against a served model: the checksums of the two test sets, the pilot, the rules fixed before it, the main
+arms and the paired tests.
+
 On a machine where bubblewrap can start (most Linux desktops):
 
 ```bash

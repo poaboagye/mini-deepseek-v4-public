@@ -1,0 +1,4 @@
+# The model server's environment. Served as in the runs reported (and as the public demo serves it):
+#   vllm serve MODEL_DIR --served-model-name control --dtype bfloat16 --max-model-len 3584 --generation-config vllm
+# vLLM 0.35.0 brings torch 2.14.0, built for CUDA 13.0, so the GPU's driver must support CUDA 13.0 or newer.
+vllm==0.35.0
