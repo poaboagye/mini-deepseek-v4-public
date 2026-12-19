@@ -1,6 +1,6 @@
 """Unit tests for the agent loop (agent/harness.py), with a scripted model and a fake interpreter: the exact text
 inserted after a code call (Qwen2.5-Math's format), the call budget and what happens at it, the token cap, that the
-arm without an interpreter sends no stop string, that inserted outputs never reach the graded text, the seeds, ToRA's
+setup without an interpreter sends no stop string, that inserted outputs never reach the graded text, the seeds, ToRA's
 block rule, the fallback state rule, and the HTTP client against a local fake server.
 
 Run from code/:  python -m unittest tests.test_agent_harness

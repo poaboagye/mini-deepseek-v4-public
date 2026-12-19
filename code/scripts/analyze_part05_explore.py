@@ -2,7 +2,7 @@
 files. Written after the pre-registered tests (scripts/analyze_part05.py) and reported as exploratory: nothing here
 was fixed before the data, and its p-values are descriptive.
 
-What it computes, per arm and for the comparisons, from the EVAL_RESULTS files and the trajectory logs
+What it computes, per setup and for the comparisons, from the EVAL_RESULTS files and the trajectory logs
 (scripts/eval_agent.py), the MATH-500 subjects and levels, and the code-bait templates:
 - scores with their problem-clustered SE and 95% interval; the intraclass correlation of the samples of a problem,
   the design effect and the effective number of samples; the naive SE that treats every sample as independent;
@@ -16,7 +16,7 @@ What it computes, per arm and for the comparisons, from the EVAL_RESULTS files a
 - the A1-to-A3 difference split by how A1's samples ended (did the one allowed run cut them off?);
 - trajectories: how they ended, code runs, error types, success by number of runs, recovery after an error, answers
   that differ from the last printed output, answers with several boxes; tokens, calls and context re-read; seconds
-  and dollars per arm and per solved sample;
+  and dollars per setup and per solved sample;
 - with --checkpoints, the control run's saved evaluations of each checkpoint (no interpreter): tracking over time.
 
 Usage (from code/):
@@ -63,7 +63,7 @@ def rates(records: dict[str, dict], keys: list[str]) -> list[float]:
     return [sum(records[k]["sample_correct"]) / len(records[k]["sample_correct"]) for k in keys]
 
 
-# --- one arm --------------------------------------------------------------------------------------------------------
+# --- one setup ------------------------------------------------------------------------------------------------------
 def components(records: dict[str, dict]) -> dict:
     keys = sorted(records)
     k = len(records[keys[0]]["sample_correct"])
@@ -230,7 +230,7 @@ def compare(before: dict, after: dict, keys: list[str] | None = None) -> dict:
 
 
 def gap_by_finish(before: list[dict], after: list[dict]) -> dict:
-    """Split a paired difference by how the first arm's samples ended (end token, call limit, cap), greedy left out.
+    """Split a paired difference by how the first setup's samples ended (end token, call limit, cap), greedy left out.
 
     Each part is the share of samples times the change in their success rate, the samples linked by problem and sample
     index; the parts add up to the difference in avg@K.
@@ -389,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
                                     "ci_vs_pi": ci_vs_pi(recs[name]),
                                     "trajectories": trajectory_stats(trajs[name], summary["seconds"],
                                                                      args.price_per_hour)}
-        print(f"{env}: arms done", flush=True)
+        print(f"{env}: all setups done", flush=True)
 
     m0, m3, m1 = recs["math500_A0"], recs["math500_A3"], recs["math500_A1"]
     c0, c3 = recs["codebait300_A0"], recs["codebait300_A3"]

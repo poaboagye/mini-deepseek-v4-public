@@ -1,25 +1,26 @@
 """The agent loop: the model with or without a Python interpreter (the Part 05 plan, sections 3 and 4.2).
 
 One trajectory:
-1. Generate from the prompt. In an arm with an interpreter, generation stops at the string "```output", where the
-   model would start writing its own output block.
+1. Generate from the prompt. In a setup with an interpreter, generation stops at the string "```output", where
+   the model would start writing its own output block.
 2. If it stopped there: take the last ```python block of that model turn (ToRA's rule), run it in the sandbox, and
    append "\\n```output\\n{observation}\\n```\\n" after the model's text, with the text's trailing whitespace
    stripped, as Qwen2.5-Math's evaluation loop does. Then generate again.
 3. The model may run code at most `max_runs` times. A further request ends the trajectory ("call_limit"), as ToRA
    and Qwen do after their limit (they append "Reach max function call limit." and generate nothing more), so no
-   invented output can enter an interpreter arm.
+   invented output can enter a setup with an interpreter.
 4. The trajectory also ends at the model's end token ("eos") or at the run's cap of 3,584 tokens on prompt plus
    answer ("cap").
-In the arm without an interpreter (max_runs 0) there is no stop string: the model writes its own output block, as in
-training and in Qwen's chain-of-thought evaluation. So the arms differ only in whether the code runs.
+In the setup without an interpreter (max_runs 0) there is no stop string: the model writes its own output block, as
+in training and in Qwen's chain-of-thought evaluation. So the setups differ only in whether the code runs.
 
 Grading uses the model's own text only (`model_text`): inserted outputs are left out, so a printed "\\boxed{...}"
 can never count as the model's answer, and the gold answer never enters the prompt or the sandbox.
 
 Seeds: each call's seed comes from (base seed, problem id, sample index, call index). Call 0 gets the same seed in
-every arm, so the arms start each sample from the same random stream (common random numbers). They stay identical
-up to the first output block, except where bf16 arithmetic depends on the batch.
+every setup, so the setups start each sample from the same random stream (common random numbers). The texts would
+stay identical up to the first output block, but bf16 arithmetic depends on the batch, so they often drift apart (in
+Part 05, 42% of the MATH-500 samples of A0 and A3 matched up to that point).
 """
 import hashlib
 import json

@@ -3,24 +3,24 @@
 A small agent for evaluation: a Qwen2.5-Math-style model (here, the GSPO model from the control run) with a Python
 interpreter in a loop. The model already writes code in ```` ```python ```` blocks followed by an
 ```` ```output ```` block. Without an interpreter it invents that output; with one, the output is real. The evaluation
-compares the two on the same problems, so the harness has to be identical in both arms except for whether the code
-runs, and the sandbox has to make cheating impossible.
+compares the two on the same problems, so the harness has to be identical in both setups except for whether the
+code runs, and the sandbox has to make cheating impossible.
 
 | File | What it does |
 |---|---|
-| `harness.py` | The loop, the arms (A0: no interpreter; A1: one code run; A3: three), seeds, and the client for an OpenAI-compatible server such as vLLM |
+| `harness.py` | The loop, the three setups (A0: no interpreter; A1: one code run; A3: three), seeds, and the client for an OpenAI-compatible server such as vLLM |
 | `sandbox.py` | Runs a program in isolation, formats the observation, and the self-test that tries every cheat before a run |
 | `sandbox_runner.py` | The trusted program inside the sandbox: drops privileges if asked, installs the seccomp filter, runs the model's code |
 | `requirements-sandbox.txt` | The pinned packages of the separate Python environment that runs the model's code |
-| `../scripts/eval_agent.py` | Runs an arm over a test set and writes the control run's EVAL_RESULTS format, a log of every trajectory and a summary |
+| `../scripts/eval_agent.py` | Runs one setup over a test set and writes the control run's EVAL_RESULTS format, a log of every trajectory and a summary |
 
 ## One trajectory
 
-1. Generate. In an arm with an interpreter, generation stops at the string ```` ```output ````.
+1. Generate. In a setup with an interpreter, generation stops at the string ```` ```output ````.
 2. Run the last ```` ```python ```` block of that turn (ToRA's rule), insert
    `"\n```output\n" + observation + "\n```\n"` after the model's text, and generate again (Qwen2.5-Math's format).
-3. A request beyond the arm's budget ends the trajectory, as ToRA and Qwen do, so no invented output enters an
-   interpreter arm. The trajectory also ends at the end token or at the cap of 3,584 tokens (prompt plus answer).
+3. A request beyond the setup's budget ends the trajectory, as ToRA and Qwen do, so no invented output enters a setup
+   with an interpreter. The trajectory also ends at the end token or at the cap of 3,584 tokens (prompt plus answer).
 4. Grade the model's own text only, never an inserted output, with the control run's grader.
 
 The observation is what Qwen2.5-Math's evaluation code shows (MIT licence; derived from ToRA's): the stripped stdout;
@@ -51,9 +51,9 @@ contamination-free set).
 Three environments, kept apart: the server's (`requirements-serving.txt`), the harness's (`requirements-harness.txt`)
 and the sandbox's (`requirements-sandbox.txt`). `../scripts/part05_run.sh` runs the whole pre-registered experiment of
 Part 05 against a served model: the checksums of the two test sets, the pilot, the rules fixed before it, the main
-arms and the paired tests. Three scripts read its output folder afterwards. `../scripts/analyze_part05.py` runs all
+setups and the paired tests. Three scripts read its output folder afterwards. `../scripts/analyze_part05.py` runs all
 the tests fixed before the main run (H1 to H3, and one run against three). Two are exploratory:
-`../scripts/analyze_part05_explore.py` applies the methods of Parts 01 to 04 to every arm, and
+`../scripts/analyze_part05_explore.py` applies the methods of Parts 01 to 04 to every setup, and
 `../scripts/analyze_part05_invented.py` runs the code the model wrote without an interpreter and checks the outputs it
 made up.
 

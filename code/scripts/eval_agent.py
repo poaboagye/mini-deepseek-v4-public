@@ -1,10 +1,10 @@
 """Evaluate the math agent (agent/harness.py: the model with or without a Python interpreter) on a test set against a
-served model, and write the control run's EVAL_RESULTS format, so scripts/analyze_control.py eval compares two arms
-problem by problem.
+served model, and write the control run's EVAL_RESULTS format, so scripts/analyze_control.py eval compares two
+setups problem by problem.
 
 Per problem: one greedy trajectory (temperature 0) and --samples sampled ones (temperature 1, top-p 1, no top-k), as
 the control run's evaluation sampled. Each sampled trajectory's seeds come from (--seed, problem id, sample index,
-call index), so different arms start each sample from the same random stream (agent/harness.py).
+call index), so different setups start each sample from the same random stream (agent/harness.py).
 
 Grading as scripts/eval_served.py: the run's boxed reward (rl.rewards.score_boxed), max_new_tokens 3,000, no zero for
 truncation, and an answer longer than 3,000 tokens read only up to its first 3,000. It reads the model's own text

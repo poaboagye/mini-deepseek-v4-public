@@ -1,9 +1,9 @@
-"""Apply the two rules fixed before the Part 05 pilot (50 MATH-500 problems, 16 samples each, arms A0 and A3) and print
-the settings of the main run.
+"""Apply the two rules fixed before the Part 05 pilot (50 MATH-500 problems, 16 samples each, setups A0 and A3) and
+print the settings of the main run.
 
 1. Samples per problem, K: the smallest of 8, 16 and 32 whose projected minimum detectable effect (80% power,
    two-sided alpha 0.05, 500 problems, paired by problem) is at most 2.5 points; 32 if none is.
-     sigma_w^2 (each arm)  = the mean over problems of p(1 - p) K_p / (K_p - 1), the within-problem variance
+     sigma_w^2 (each setup)= the mean over problems of p(1 - p) K_p / (K_p - 1), the within-problem variance
      sigma_delta^2          = s_d^2 - (sigma_w,A0^2 + sigma_w,A3^2) / K_p, the spread of the true effect, at least 0
      MDE(K)                 = 2.8016 * sqrt((sigma_delta^2 + (sigma_w,A0^2 + sigma_w,A3^2) / K) / 500)
    where p is a problem's share of correct samples, K_p the pilot's samples per problem, and s_d^2 the variance of
@@ -36,7 +36,7 @@ def within(rates: list[float], k: int) -> float:
 def k_rule(a0: dict[str, list[bool]], a3: dict[str, list[bool]]) -> dict:
     keys = sorted(set(a0) & set(a3))
     if len(keys) < 2:
-        raise ValueError("need at least two problems in both arms")
+        raise ValueError("need at least two problems in both setups")
     kp = {len(v) for v in list(a0.values()) + list(a3.values())}
     if len(kp) != 1 or min(kp) < 2:
         raise ValueError(f"every problem needs the same number of samples (at least 2), got {sorted(kp)}")

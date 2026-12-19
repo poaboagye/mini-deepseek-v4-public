@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Part 05 of the evaluation series on one served model, as pre-registered: check the data, run the pilot, apply the
-# rules fixed before it (scripts/agent_pilot_rule.py), run the main arms, and run the paired tests.
-#   Pilot (base seed 0): 50 MATH-500 problems (sample seed 2026), 16 samples, arms A0 and A3.
-#   Main (base seed 1): MATH-500 with arms A0, A3 and A1; the code-bait set with A0 and A3; K samples and the state
+# rules fixed before it (scripts/agent_pilot_rule.py), run the main setups, and run the paired tests.
+#   Pilot (base seed 0): 50 MATH-500 problems (sample seed 2026), 16 samples, setups A0 and A3.
+#   Main (base seed 1): MATH-500 with setups A0, A3 and A1; the code-bait set with A0 and A3; K samples and the state
 #   rule from the pilot.
 #
 # Usage (from code/):
@@ -11,8 +11,8 @@
 #   DATA_DIR: math500.jsonl and codebait300.jsonl, checked against their pre-registered SHA-256.
 #   OUT_DIR: must not exist. Every command is appended to OUT_DIR/commands.log.
 #   EXTRA: passed to every eval_agent.py call, for example --isolation process --run-as nobody in a container.
-# An arm in which some trajectories failed (eval_agent.py exit code 3) is noted and the run goes on; those problems
-# are listed in the arm's summary and are rerun afterwards with the same seeds. Any other failure stops the run.
+# A setup in which some trajectories failed (eval_agent.py exit code 3) is noted and the run goes on; those problems
+# are listed in the setup's summary and are rerun afterwards with the same seeds. Any other failure stops the run.
 set -euo pipefail
 if [ $# -lt 6 ]; then
     sed -n '2,15p' "$0"

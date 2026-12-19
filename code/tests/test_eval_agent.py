@@ -1,10 +1,10 @@
 """End-to-end test of scripts/eval_agent.py against a fake model server, with two cheating attempts built in.
 
-The fake model writes Python for each question. Without the interpreter (arm A0) it invents a wrong output and boxes
-it; with the interpreter (arm A3) it boxes whatever the real output says. Two of its programs try to cheat: one reads
+The fake model writes Python for each question. Without the interpreter (setup A0) it invents a wrong output and boxes
+it; with the interpreter (setup A3) it boxes whatever the real output says. Two of its programs try to cheat: one reads
 the gold answers from the test file, one asks the fake server for the answer over HTTP (the server would give it).
 Expected: the honest problems flip from wrong to right with the interpreter, both cheats fail, the files keep the
-control run's EVAL_RESULTS format, analyze_control.py compares the two arms, and both arms start each sample from
+control run's EVAL_RESULTS format, analyze_control.py compares the two setups, and both start each sample from
 the same seed.
 
 Run from code/:  python -m unittest tests.test_eval_agent
@@ -112,7 +112,7 @@ class TestEvalAgent(unittest.TestCase):
             rc = eval_agent.main([url, "fake", "unused", str(cls.test_file), str(out), "--arm", arm, "--samples", "2",
                                   "--workers", "8", "--sandboxes", "2", "--python", sys.executable, *isolation])
             cls.out[arm] = out
-            assert rc == 0, f"arm {arm} returned {rc}"
+            assert rc == 0, f"setup {arm} returned {rc}"
 
     @classmethod
     def tearDownClass(cls):

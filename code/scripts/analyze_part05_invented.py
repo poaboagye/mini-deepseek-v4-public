@@ -1,16 +1,16 @@
 """How often were the outputs the model invented wrong? Part 05's mechanism measure (exploratory).
 
-In the arm without an interpreter (A0) the model writes Python and then its own ```output block. This script runs
+In the setup without an interpreter (A0) the model writes Python and then its own ```output block. This script runs
 that Python for real, in the same sandbox and with the same state rule as the main run (agent/sandbox.py, and
 agent/harness.py's cumulative rule: earlier blocks that ran cleanly first), and compares each invented output with
 the real one:
 - "agrees": the same text after collapsing whitespace, or the same sequence of numbers (relative tolerance 1e-6);
 - "differs": the code ran and printed something else;
 - "code fails": the real run raised or timed out, so the invented output describes a run that could not happen.
-It then links each A0 sample to the A3 sample with the same problem and sample index (both arms start from the same
+It then links each A0 sample to the A3 sample with the same problem and sample index (both setups start from the same
 seed): when A0's invented output was wrong, how often was A0 right, and how often was A3 right? The same seed does not
 make the texts equal, because GPU arithmetic depends on the batch, so the comparison is repeated on the samples where
-both arms wrote the same text up to the first output block ("same start"). There A3 is the same answer, continued
+both setups wrote the same text up to the first output block ("same start"). There A3 is the same answer, continued
 with the real output in place of the invented one.
 
 Usage (from code/): python scripts/analyze_part05_invented.py OUT_DIR --python SANDBOX_PYTHON [--json REPORT]
