@@ -18,11 +18,12 @@ This is the code for a DeepSeek-V4-style mixture-of-experts language model, buil
 | Path | What it holds |
 |---|---|
 | `code/rl/` | GSPO and the RL loop's pieces: the rewards and graders (`rewards.py`, `boxed_grader.py`, `answers.py`), the curriculum, the Megatron RL agent, and the statistics used in every evaluation (`stats.py`) |
+| `code/agent/` | A small math agent for evaluation: the model with a Python interpreter in a loop (`harness.py`) and a sandbox it cannot cheat or escape (`sandbox.py`); `scripts/eval_agent.py` runs it. See its README |
 | `code/scripts/megatron/` | The launch scripts for each stage on Megatron-LM: model and parallel settings (`common.sh`), pretraining, SFT, GSPO, evaluation, serving, distillation and 4-bit training |
 | `code/scripts/` | Data preparation, GPU health checks, setup, monitoring, the analysis scripts (e.g. `analyze_control.py`) and `control_continue.sh`, which continues the control run from a saved checkpoint |
 | `code/patches/megatron-d6316eb45.patch` | Our changes to Megatron-LM at commit `d6316eb45`: sequence-level GSPO ratios and related fixes |
 | `code/reproducibility/` | The pinned package versions and the input checksums |
-| `code/tests/` | 576 unit tests; no GPU needed |
+| `code/tests/` | 629 unit tests; no GPU needed |
 
 Some code comments refer to a "runbook" or a "lab notebook". Their public form is the Guide and the Reference on the
 website.
