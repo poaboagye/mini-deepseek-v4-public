@@ -51,12 +51,14 @@ contamination-free set).
 Three environments, kept apart: the server's (`requirements-serving.txt`), the harness's (`requirements-harness.txt`)
 and the sandbox's (`requirements-sandbox.txt`). `../scripts/part05_run.sh` runs the whole pre-registered experiment of
 Part 05 against a served model: the checksums of the two test sets, the pilot, the rules fixed before it, the main
-setups and the paired tests. Three scripts read its output folder afterwards. `../scripts/analyze_part05.py` runs all
-the tests fixed before the main run (H1 to H3, and one run against three). Two are exploratory:
-`../scripts/analyze_part05_explore.py` applies the methods of Parts 01 to 04 to every setup, and
+setups and the paired tests. Five scripts read its output folder afterwards. `../scripts/analyze_part05.py` runs all
+the tests fixed before the main run (H1 to H3, and one run against three). Three are exploratory:
+`../scripts/analyze_part05_explore.py` applies the methods of Parts 01 to 04 to every setup,
 `../scripts/analyze_part05_invented.py` runs the code the model wrote without an interpreter and checks the outputs it
-made up. `../scripts/analyze_part05_grader.py` checks the grader: a second grader (Math-Verify) on every answer, and
-mutation tests on real answers.
+made up, and `../scripts/analyze_part05_grader.py` checks the grader with a second grader (Math-Verify) on every answer
+and mutation tests on real answers. `../scripts/part05_grader_audit.py` prepares the blind check of the grader by a
+person: it draws the answers, serves a sheet that hides each answer's setup and both verdicts, and scores the ratings
+against both graders.
 
 On a machine where bubblewrap can start (most Linux desktops):
 
